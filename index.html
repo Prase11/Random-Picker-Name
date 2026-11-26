@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Random Picker Pemenang</title>
+<script src="lib/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --accent:#facc15;
+    --ink:#ffffff;
+    --ink-soft:rgba(255,255,255,.72);
+    --panel:#12151d;
+    --panel-2:#1b1f2a;
+    --line:rgba(255,255,255,.12);
+    --radius:14px;
+    --font:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0d12;color:var(--ink);font-family:var(--font)}
+  button,input,select{font:inherit;color:inherit}
+
+  /* ---------- background ---------- */
+  #bg{position:fixed;inset:0;background-position:center;background-repeat:no-repeat;background-size:cover;z-index:0;transition:background .4s}
+  #overlay{position:fixed;inset:0;background:#000;opacity:.3;z-index:1;pointer-events:none}
+  #confetti{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
+
+  /* ---------- top bar ---------- */
+  .topbar{position:fixed;top:0;right:0;left:0;display:flex;justify-content:flex-end;gap:8px;padding:14px 18px;z-index:10;opacity:.45;transition:opacity .2s}
+  .topbar:hover,.topbar:focus-within{opacity:1}
+  .icon-btn{display:inline-flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(6px);font-size:14px}
+  .icon-btn:hover{background:rgba(0,0,0,.55)}
+  .icon-btn svg{width:18px;height:18px}
+  .badge{background:var(--accent);color:#111;border-radius:999px;font-size:12px;font-weight:700;padding:1px 8px}
+
+  /* ---------- stage ---------- */
+  .stage{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:72px 24px 40px;gap:18px}
+  .subtitle{font-size:clamp(14px,1.6vw,22px);letter-spacing:.28em;text-transform:uppercase;color:var(--ink-soft);font-weight:600}
+  h1.title{margin:0;font-size:clamp(32px,5.2vw,76px);font-weight:800;line-height:1.05;text-shadow:0 4px 30px rgba(0,0,0,.45);max-width:18ch}
+  .prize{display:none;font-size:clamp(16px,2vw,28px);font-weight:700;color:#111;background:var(--accent);padding:8px 22px;border-radius:999px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+  .prize.show{display:inline-block}
+
+  .card{position:relative;width:min(1100px,92vw);min-height:clamp(200px,30vh,330px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:28px 32px;border-radius:28px;background:rgba(10,12,18,.48);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(14px);box-shadow:0 30px 80px rgba(0,0,0,.45);transition:transform .3s,box-shadow .3s,border-color .3s}
+  .card .label{font-size:clamp(13px,1.3vw,18px);letter-spacing:.3em;text-transform:uppercase;color:var(--accent);font-weight:700;height:1.4em;opacity:0;transition:opacity .3s}
+  .card .name{font-size:clamp(34px,6.2vw,104px);font-weight:800;line-height:1.08;word-break:break-word;max-width:100%}
+  .card .name.long{font-size:clamp(28px,4.4vw,72px)}
+  .card .nopeg{font-size:clamp(18px,2.6vw,40px);font-weight:600;color:var(--ink-soft);font-variant-numeric:tabular-nums;letter-spacing:.08em}
+  .card .nopeg::before{content:"NOPEG  ";font-size:.55em;letter-spacing:.25em;opacity:.7;white-space:pre}
+  .card.spinning .name,.card.spinning .nopeg{filter:blur(.4px)}
+  .card.win{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent),0 0 90px color-mix(in srgb,var(--accent) 55%,transparent),0 30px 80px rgba(0,0,0,.45);animation:pop .55s cubic-bezier(.2,1.6,.4,1)}
+  .card.win .label{opacity:1}
+  .card.win .name{color:var(--accent)}
+  @keyframes pop{0%{transform:scale(.94)}100%{transform:scale(1)}}
+
+  .draw{min-width:260px;padding:18px 48px;font-size:clamp(20px,2.2vw,30px);font-weight:800;letter-spacing:.14em;border:0;border-radius:999px;background:var(--accent);color:#111;cursor:pointer;box-shadow:0 12px 40px rgba(0,0,0,.4);transition:transform .12s,filter .2s}
+  .draw:hover{filter:brightness(1.07)}
+  .draw:active{transform:scale(.97)}
+  .draw:disabled{opacity:.6;cursor:not-allowed}
+  .draw.stop{background:#ef4444;color:#fff}
+  .meta{font-size:14px;color:var(--ink-soft)}
+  .meta b{color:var(--ink)}
+  kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px;font-family:inherit;font-size:12px}
+
+  /* ---------- drawers ---------- */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+  .scrim.show{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:min(460px,100vw);background:var(--panel);border-left:1px solid var(--line);z-index:30;transform:translateX(105%);transition:transform .25s ease;display:flex;flex-direction:column;color:#e8eaf0}
+  .drawer.open{transform:none}
+  .drawer header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line)}
+  .drawer header h2{margin:0;font-size:18px}
+  .drawer .body{flex:1;overflow:auto;padding:18px 20px 30px}
+  .close{background:none;border:0;font-size:26px;line-height:1;cursor:pointer;color:#aab}
+
+  .tabs{display:flex;gap:4px;padding:10px 20px 0;border-bottom:1px solid var(--line)}
+  .tab{background:none;border:0;padding:10px 12px;cursor:pointer;color:#9aa1b2;border-bottom:2px solid transparent;font-weight:600;font-size:14px}
+  .tab.active{color:#fff;border-bottom-color:var(--accent)}
+  .pane{display:none}
+  .pane.active{display:block}
+
+  .field{margin-bottom:18px}
+  .field > label,.field-title{display:block;font-size:13px;font-weight:600;color:#c6cad6;margin-bottom:7px}
+  .hint{font-size:12px;color:#8a90a2;margin-top:6px;line-height:1.45}
+  input[type=text],input[type=number],select{width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none}
+  input[type=text]:focus,select:focus{border-color:var(--accent)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  input[type=color]{width:46px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);padding:2px;cursor:pointer}
+  .row{display:flex;gap:10px;align-items:center}
+  .row > *{flex:1}
+  .range-head{display:flex;justify-content:space-between;align-items:baseline}
+  .range-head output{font-weight:700;color:var(--accent);font-size:14px}
+  .check{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;margin-bottom:12px}
+  .check input{margin-top:3px;accent-color:var(--accent);width:16px;height:16px}
+  .seg{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .seg button{flex:1;background:none;border:0;padding:8px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;color:#9aa1b2}
+  .seg button.active{background:var(--accent);color:#111}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:600;font-size:14px}
+  .btn:hover{border-color:#ffffff40}
+  .btn.primary{background:var(--accent);color:#111;border-color:transparent}
+  .btn.danger{color:#fca5a5}
+  .btn.block{width:100%}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap}
+
+  .drop{border:1.5px dashed #ffffff33;border-radius:var(--radius);padding:22px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+  .drop:hover,.drop.over{border-color:var(--accent);background:#ffffff08}
+  .drop strong{display:block;margin-bottom:4px}
+  .drop span{font-size:12px;color:#8a90a2}
+
+  .box{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:18px}
+  table.preview{width:100%;border-collapse:collapse;font-size:13px}
+  table.preview th,table.preview td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+  table.preview th{color:#9aa1b2;font-weight:600}
+  .stat{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px}
+  .stat b{color:var(--accent)}
+
+  .swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .swatch{aspect-ratio:16/10;border-radius:10px;border:2px solid transparent;cursor:pointer}
+  .swatch.active{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+  .bg-thumb{width:100%;aspect-ratio:16/9;border-radius:10px;background:#000 center/cover no-repeat;border:1px solid var(--line);margin-bottom:10px;display:none}
+
+  /* winners */
+  .winners{list-style:none;margin:0;padding:0}
+  .winners li{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+  .winners .no{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#111;font-weight:800;display:grid;place-items:center;font-size:13px}
+  .winners .w-name{font-weight:700}
+  .winners .w-sub{font-size:12px;color:#8a90a2;margin-top:2px}
+  .winners .x{background:none;border:1px solid var(--line);border-radius:8px;color:#fca5a5;cursor:pointer;font-size:12px;padding:5px 8px}
+  .empty{color:#8a90a2;font-size:14px;text-align:center;padding:30px 0}
+
+  .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#111827;border:1px solid var(--line);padding:12px 18px;border-radius:12px;z-index:50;opacity:0;transition:all .25s;font-size:14px;pointer-events:none;max-width:90vw}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="overlay"></div>
+<canvas id="confetti"></canvas>
+
+<div class="topbar">
+  <button class="icon-btn" id="btnWinners" title="Daftar pemenang">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
+    Pemenang <span class="badge" id="winBadge">0</span>
+  </button>
+  <button class="icon-btn" id="btnFull" title="Layar penuh (F)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    Layar penuh
+  </button>
+  <button class="icon-btn" id="btnSettings" title="Pengaturan (S)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    Pengaturan
+  </button>
+</div>
+
+<main class="stage">
+  <div class="subtitle" id="dSubtitle"></div>
+  <h1 class="title" id="dTitle"></h1>
+  <div class="prize" id="dPrize"></div>
+  <div class="card" id="card">
+    <div class="label">Selamat kepada</div>
+    <div class="name" id="dName">Siap mengundi</div>
+    <div class="nopeg" id="dNopeg">—</div>
+  </div>
+  <button class="draw" id="btnDraw">MULAI</button>
+  <div class="meta">Peserta tersisa <b id="poolCount">0</b> dari <b id="totalCount">0</b> &nbsp;·&nbsp; tekan <kbd>Spasi</kbd> untuk mulai / berhenti</div>
+</main>
+
+<div class="scrim" id="scrim"></div>
+
+<!-- ============ SETTINGS ============ -->
+<aside class="drawer" id="settings" aria-label="Pengaturan">
+  <header><h2>Pengaturan</h2><button class="close" data-close>&times;</button></header>
+  <nav class="tabs">
+    <button class="tab active" data-tab="peserta">Peserta</button>
+    <button class="tab" data-tab="kecepatan">Kecepatan</button>
+    <button class="tab" data-tab="tampilan">Tampilan</button>
+    <button class="tab" data-tab="background">Background</button>
+  </nav>
+  <div class="body">
+
+    <!-- Peserta -->
+    <section class="pane active" data-pane="peserta">
+      <div class="box">
+        <div class="stat"><span>Total peserta</span><b id="sTotal">0</b></div>
+        <div class="stat"><span>Sudah menang</span><b id="sWon">0</b></div>
+        <div class="stat" style="margin:0"><span>Tersisa di undian</span><b id="sPool">0</b></div>
+      </div>
+
+      <div class="field">
+        <span class="field-title">Import dari Excel</span>
+        <label class="drop" id="drop">
+          <strong>Klik atau tarik file ke sini</strong>
+          <span>.xlsx, .xls, atau .csv. Kolom Nama dan Nopeg terdeteksi otomatis.</span>
+          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+        </label>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn" id="btnTemplate">Unduh template Excel</button>
+          <button class="btn danger" id="btnClearPeserta">Hapus semua peserta</button>
+        </div>
+      </div>
+
+      <div id="mapper" class="box" hidden>
+        <div class="field-title" id="mapFile"></div>
+        <div class="field" id="sheetField">
+          <label for="mapSheet">Sheet</label>
+          <select id="mapSheet"></select>
+        </div>
+        <label class="check"><input type="checkbox" id="mapHeader" checked> Baris pertama adalah judul kolom</label>
+        <div class="row field">
+          <div><label for="mapNama" class="field-title">Kolom Nama</label><select id="mapNama"></select></div>
+          <div><label for="mapNopeg" class="field-title">Kolom Nopeg</label><select id="mapNopeg"></select></div>
+        </div>
+        <div style="overflow:auto;margin-bottom:12px"><table class="preview" id="mapPreview"></table></div>
+        <button class="btn primary block" id="btnApply">Gunakan data ini</button>
+      </div>
+
+      <div class="field">
+        <label class="check"><input type="checkbox" id="optRemove"> <span>Pemenang tidak ikut diundi lagi<div class="hint" style="margin:2px 0 0">Satu orang hanya bisa menang sekali.</div></span></label>
+      </div>
+    </section>
+
+    <!-- Kecepatan -->
+    <section class="pane" data-pane="kecepatan">
+      <div class="field">
+        <div class="range-head"><label for="optSpeed">Kecepatan pergantian nama</label><output id="outSpeed"></output></div>
+        <input type="range" id="optSpeed" min="2" max="40" step="1">
+        <div class="range-head hint"><span>Lambat</span><span>Cepat</span></div>
+      </div>
+
+      <div class="field">
+        <span class="field-title">Cara berhenti</span>
+        <div class="seg" id="segStop">
+          <button data-v="auto">Otomatis</button>
+          <button data-v="manual">Manual (tekan STOP)</button>
+        </div>
+      </div>
+
+      <div class="field" id="durField">
+        <div class="range-head"><label for="optDuration">Durasi pengacakan</label><output id="outDuration"></output></div>
+        <input type="range" id="optDuration" min="1" max="30" step="1">
+        <div class="hint">Dalam mode Otomatis, tombol STOP tetap bisa ditekan untuk berhenti lebih cepat.</div>
+      </div>
+
+      <div class="field">
+        <div class="range-head"><label for="optSlow">Efek melambat sebelum berhenti</label><output id="outSlow"></output></div>
+        <input type="range" id="optSlow" min="0" max="5" step="0.5">
+        <div class="hint">0 = langsung berhenti. Semakin besar, semakin lama nama melambat sebelum pemenang tampil.</div>
+      </div>
+
+      <label class="check"><input type="checkbox" id="optSound"> Suara efek (detak &amp; fanfare)</label>
+      <label class="check"><input type="checkbox" id="optConfetti"> Konfeti saat pemenang tampil</label>
+    </section>
+
+    <!-- Tampilan -->
+    <section class="pane" data-pane="tampilan">
+      <div class="field"><label for="optTitle">Judul acara</label><input type="text" id="optTitle"></div>
+      <div class="field"><label for="optSubtitle">Teks kecil di atas judul</label><input type="text" id="optSubtitle"></div>
+      <div class="field">
+        <label for="optPrize">Hadiah putaran ini</label>
+        <input type="text" id="optPrize" placeholder="contoh: Sepeda Motor">
+        <div class="hint">Tampil di atas kartu dan ikut tercatat di daftar pemenang. Kosongkan untuk menyembunyikan.</div>
+      </div>
+      <div class="field">
+        <span class="field-title">Warna aksen</span>
+        <div class="row" style="justify-content:flex-start">
+          <input type="color" id="optAccent" style="flex:0 0 46px">
+          <span class="hint" style="margin:0">Warna tombol, label, dan sorotan pemenang.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Background -->
+    <section class="pane" data-pane="background">
+      <div class="field">
+        <span class="field-title">Jenis background</span>
+        <div class="seg" id="segBg">
+          <button data-v="gradient">Gradasi</button>
+          <button data-v="color">Warna</button>
+          <button data-v="image">Gambar</button>
+        </div>
+      </div>
+
+      <div class="field" data-bg="gradient">
+        <span class="field-title">Pilih gradasi</span>
+        <div class="swatches" id="swatches"></div>
+      </div>
+
+      <div class="field" data-bg="color">
+        <span class="field-title">Warna</span>
+        <input type="color" id="optBgColor">
+      </div>
+
+      <div class="field" data-bg="image">
+        <span class="field-title">Gambar</span>
+        <div class="bg-thumb" id="bgThumb"></div>
+        <label class="drop" id="dropImg">
+          <strong>Pilih gambar background</strong>
+          <span>JPG / PNG / WEBP. Disarankan 1920×1080.</span>
+          <input type="file" id="imgInput" accept="image/*" hidden>
+        </label>
+        <button class="btn danger block" id="btnDelBg" style="margin-top:10px;display:none">Hapus gambar background</button>
+        <div class="field" style="margin-top:12px">
+          <span class="field-title">Posisi gambar</span>
+          <div class="seg" id="segFit">
+            <button data-v="cover">Penuhi layar</button>
+            <button data-v="contain">Tampil utuh</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="range-head"><label for="optOverlay">Gelapkan background</label><output id="outOverlay"></output></div>
+        <input type="range" id="optOverlay" min="0" max="90" step="5">
+        <div class="hint">Naikkan jika tulisan kurang terbaca di atas gambar.</div>
+      </div>
+    </section>
+  </div>
+</aside>
+
+<!-- ============ WINNERS ============ -->
+<aside class="drawer" id="winnersDrawer" aria-label="Daftar pemenang">
+  <header><h2>Daftar Pemenang</h2><button class="close" data-close>&times;</button></header>
+  <div class="body">
+    <div class="btn-row" style="margin-bottom:14px">
+      <button class="btn primary" id="btnExport">Export ke Excel</button>
+      <button class="btn danger" id="btnResetWin">Reset pemenang</button>
+    </div>
+    <ul class="winners" id="winList"></ul>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ================= state ================= */
+const LS_KEY = 'randomPicker.v1';
+const GRADIENTS = [
+  'radial-gradient(circle at 20% 20%,#3b1d8f 0%,transparent 55%),radial-gradient(circle at 80% 80%,#0e7490 0%,transparent 55%),#0b1020',
+  'linear-gradient(135deg,#7f1d1d 0%,#b45309 50%,#1c1917 100%)',
+  'linear-gradient(135deg,#052e16 0%,#065f46 50%,#0f172a 100%)',
+  'linear-gradient(135deg,#1e3a8a 0%,#6d28d9 55%,#be185d 100%)',
+  'radial-gradient(circle at 50% 0%,#a16207 0%,#1c1917 60%)',
+  'linear-gradient(160deg,#0f172a 0%,#1e293b 100%)',
+  'linear-gradient(135deg,#831843 0%,#4c1d95 100%)',
+  'linear-gradient(135deg,#0c4a6e 0%,#155e75 40%,#134e4a 100%)'
+];
+const DEFAULT_SETTINGS = {
+  title: 'Undian Doorprize', subtitle: 'Acara Tahunan', prize: '',
+  speed: 20, stopMode: 'auto', duration: 5, slow: 2,
+  removeWinner: true, sound: true, confetti: true,
+  accent: '#facc15',
+  bgType: 'gradient', bgGradient: 0, bgColor: '#0f172a', bgFit: 'cover', overlay: 30
+};
+const state = { participants: [], winners: [], settings: { ...DEFAULT_SETTINGS } };
+
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if (raw) {
+      state.participants = Array.isArray(raw.participants) ? raw.participants : [];
+      state.winners = Array.isArray(raw.winners) ? raw.winners : [];
+      state.settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
+    }
+  } catch (e) { console.warn(e); }
+}
+function save() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+  catch (e) { toast('Gagal menyimpan data di browser: ' + e.message); }
+}
+
+/* ================= helpers ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const S = () => state.settings;
+const keyOf = p => (String(p.nopeg || '').trim() || '#') + '|' + String(p.nama || '').trim().toLowerCase();
+
+function randInt(n) {                      // unbiased crypto random in [0, n)
+  const max = Math.floor(0x100000000 / n) * n;
+  const a = new Uint32Array(1);
+  do { crypto.getRandomValues(a); } while (a[0] >= max);
+  return a[0] % n;
+}
+function pool() {
+  if (!S().removeWinner) return state.participants;
+  const won = new Set(state.winners.map(keyOf));
+  return state.participants.filter(p => !won.has(keyOf(p)));
+}
+let toastT;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/* ================= sound ================= */
+let actx;
+function beep(freq, dur, type = 'square', vol = .05, when = 0) {
+  if (!S().sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = actx.currentTime + when;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + dur);
+  } catch (e) {}
+}
+let lastTick = 0;
+function tick() {
+  const now = performance.now();
+  if (now - lastTick < 45) return;
+  lastTick = now; beep(900, .03, 'square', .025);
+}
+function fanfare() {
+  [523, 659, 784, 1047].forEach((f, i) => beep(f, .35, 'triangle', .12, i * .11));
+  beep(1047, .9, 'triangle', .1, .5);
+}
+
+/* ================= display ================= */
+const card = $('#card'), dName = $('#dName'), dNopeg = $('#dNopeg'), btnDraw = $('#btnDraw');
+function show(p) {
+  dName.textContent = p.nama || '(tanpa nama)';
+  dName.classList.toggle('long', (p.nama || '').length > 22);
+  dNopeg.textContent = p.nopeg || '—';
+}
+function renderCounts() {
+  const total = state.participants.length, pl = pool().length, won = state.winners.length;
+  $('#poolCount').textContent = pl; $('#totalCount').textContent = total;
+  $('#sTotal').textContent = total; $('#sPool').textContent = pl; $('#sWon').textContent = won;
+  $('#winBadge').textContent = won;
+}
+function renderText() {
+  $('#dTitle').textContent = S().title;
+  $('#dSubtitle').textContent = S().subtitle;
+  const pz = $('#dPrize'); pz.textContent = S().prize; pz.classList.toggle('show', !!S().prize.trim());
+  document.documentElement.style.setProperty('--accent', S().accent);
+}
+
+/* ================= draw engine ================= */
+let phase = 'idle';        // idle | spinning | stopping
+let loopT = null, autoT = null, current = null, drawPool = [];
+
+function nextRandom() {
+  if (drawPool.length === 1) return drawPool[0];
+  let p; do { p = drawPool[randInt(drawPool.length)]; } while (p === current);
+  return p;
+}
+function spinStep() {
+  current = nextRandom(); show(current); tick();
+  loopT = setTimeout(spinStep, 1000 / S().speed);
+}
+function startDraw() {
+  if (phase !== 'idle') return;
+  drawPool = pool();
+  if (!drawPool.length) {
+    toast(state.participants.length ? 'Semua peserta sudah menang. Reset pemenang untuk mengundi ulang.' : 'Belum ada peserta. Import Excel di Pengaturan → Peserta.');
+    if (!state.participants.length) openDrawer('settings');
+    return;
+  }
+  phase = 'spinning';
+  card.classList.remove('win'); card.classList.add('spinning');
+  btnDraw.textContent = 'STOP'; btnDraw.classList.add('stop');
+  spinStep();
+  if (S().stopMode === 'auto') autoT = setTimeout(stopDraw, S().duration * 1000);
+}
+function stopDraw() {
+  if (phase !== 'spinning') return;
+  phase = 'stopping';
+  clearTimeout(loopT); clearTimeout(autoT);
+  btnDraw.disabled = true; btnDraw.textContent = '...';
+  const winner = drawPool[randInt(drawPool.length)];
+
+  // deceleration: delays grow geometrically until the total reaches S().slow seconds
+  const delays = [];
+  const slowMs = S().slow * 1000;
+  if (slowMs > 0 && drawPool.length > 1) {
+    let d = 1000 / S().speed, total = 0;
+    while (total < slowMs) { d = Math.min(d * 1.18, 600); delays.push(d); total += d; }
+  }
+  let i = 0;
+  const step = () => {
+    if (i < delays.length) {
+      current = nextRandom(); show(current); tick();
+      loopT = setTimeout(step, delays[i++]);
+    } else finish(winner);
+  };
+  step();
+}
+function finish(winner) {
+  show(winner); current = winner;
+  card.classList.remove('spinning'); void card.offsetWidth; card.classList.add('win');
+  state.winners.push({ nama: winner.nama, nopeg: winner.nopeg, hadiah: S().prize, waktu: new Date().toISOString() });
+  save(); renderCounts(); renderWinners();
+  fanfare(); if (S().confetti) confetti();
+  phase = 'idle';
+  btnDraw.disabled = false; btnDraw.classList.remove('stop'); btnDraw.textContent = 'UNDI LAGI';
+}
+function toggleDraw() { phase === 'idle' ? startDraw() : stopDraw(); }
+btnDraw.addEventListener('click', toggleDraw);
+
+/* ================= confetti ================= */
+const cv = $('#confetti'), cx = cv.getContext('2d');
+let parts = [], confRaf = null;
+function confetti() {
+  cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio;
+  const colors = [S().accent, '#ffffff', '#f472b6', '#60a5fa', '#34d399', '#fb923c'];
+  for (let k = 0; k < 220; k++) {
+    const fromLeft = k % 2 === 0;
+    parts.push({
+      x: (fromLeft ? .05 : .95) * cv.width, y: cv.height * .75,
+      vx: (fromLeft ? 1 : -1) * (6 + Math.random() * 14) * devicePixelRatio,
+      vy: -(16 + Math.random() * 18) * devicePixelRatio,
+      w: (6 + Math.random() * 8) * devicePixelRatio, h: (8 + Math.random() * 10) * devicePixelRatio,
+      r: Math.random() * 6, vr: (Math.random() - .5) * .4,
+      c: colors[k % colors.length], life: 0
+    });
+  }
+  if (parts.length > 600) parts = parts.slice(-600);
+  if (!confRaf) confRaf = requestAnimationFrame(confFrame);
+}
+function confFrame() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  const g = .45 * devicePixelRatio;
+  parts = parts.filter(p => p.y < cv.height + 40 && p.life < 420);
+  for (const p of parts) {
+    p.vy += g; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.life++;
+    cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r);
+    cx.fillStyle = p.c; cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2)));
+    cx.restore();
+  }
+  confRaf = parts.length ? requestAnimationFrame(confFrame) : (cx.clearRect(0, 0, cv.width, cv.height), null);
+}
+
+/* ================= drawers ================= */
+function openDrawer(id) {
+  $$('.drawer').forEach(d => d.classList.toggle('open', d.id === id));
+  $('#scrim').classList.add('show');
+}
+function closeDrawers() { $$('.drawer').forEach(d => d.classList.remove('open')); $('#scrim').classList.remove('show'); }
+$('#btnSettings').onclick = () => openDrawer('settings');
+$('#btnWinners').onclick = () => openDrawer('winnersDrawer');
+$('#scrim').onclick = closeDrawers;
+$$('[data-close]').forEach(b => b.onclick = closeDrawers);
+$$('.tab').forEach(t => t.onclick = () => {
+  $$('.tab').forEach(x => x.classList.toggle('active', x === t));
+  $$('.pane').forEach(p => p.classList.toggle('active', p.dataset.pane === t.dataset.tab));
+});
+$('#btnFull').onclick = toggleFull;
+function toggleFull() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+
+document.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+  if (e.code === 'Space' || e.code === 'Enter') {
+    if ($('.drawer.open')) return;
+    e.preventDefault(); toggleDraw();
+  } else if (e.key === 'Escape') closeDrawers();
+  else if (e.key === 'f' || e.key === 'F') toggleFull();
+  else if (e.key === 's' || e.key === 'S') openDrawer('settings');
+});
+// keep space from re-triggering the focused button
+btnDraw.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') e.preventDefault(); });
+
+/* ================= Excel import ================= */
+let wb = null, aoa = [], fileName = '';
+const fileInput = $('#fileInput'), drop = $('#drop');
+fileInput.onchange = e => { if (e.target.files[0]) readFile(e.target.files[0]); fileInput.value = ''; };
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+
+async function readFile(f) {
+  if (typeof XLSX === 'undefined') { toast('Library Excel (lib/xlsx.full.min.js) tidak ditemukan.'); return; }
+  try {
+    wb = XLSX.read(await f.arrayBuffer());
+    fileName = f.name;
+    const sel = $('#mapSheet');
+    sel.innerHTML = '';
+    wb.SheetNames.forEach(n => sel.add(new Option(n, n)));
+    $('#sheetField').hidden = wb.SheetNames.length < 2;
+    loadSheet(wb.SheetNames[0]);
+    $('#mapper').hidden = false;
+    $('#mapFile').textContent = 'File: ' + f.name;
+  } catch (err) {
+    console.error(err); toast('File tidak bisa dibaca: ' + err.message);
+  }
+}
+function loadSheet(name) {
+  aoa = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', raw: false, blankrows: false });
+  buildColumnSelects(true);
+}
+function colLetter(i) { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function buildColumnSelects(autodetect) {
+  const hasHeader = $('#mapHeader').checked;
+  const width = aoa.reduce((m, r) => Math.max(m, r.length), 0);
+  const head = aoa[0] || [];
+  const labels = Array.from({ length: width }, (_, i) => hasHeader && String(head[i] || '').trim() ? `${colLetter(i)} – ${head[i]}` : `Kolom ${colLetter(i)}`);
+  const sn = $('#mapNama'), sp = $('#mapNopeg');
+  const prevN = sn.value, prevP = sp.value;
+  sn.innerHTML = ''; sp.innerHTML = '';
+  sp.add(new Option('(tidak ada)', '-1'));
+  labels.forEach((l, i) => { sn.add(new Option(l, i)); sp.add(new Option(l, i)); });
+  if (autodetect) {
+    const h = head.map(x => String(x).toLowerCase().trim());
+    let ni = h.findIndex(x => /nama|name/.test(x));
+    let pi = h.findIndex(x => /nopeg|no\.?\s*peg|nomor\s*peg|no\s*pegawai/.test(x));
+    if (pi < 0) pi = h.findIndex(x => /\bnip\b|\bnik\b|\bnrp\b|\bid\b|nomor|^no\.?\s*(induk|karyawan)/.test(x));
+    if (ni < 0) ni = 0;
+    if (pi < 0) pi = width > 1 ? (ni === 0 ? 1 : 0) : -1;
+    if (pi === ni) pi = -1;
+    sn.value = ni; sp.value = pi;
+  } else { sn.value = prevN || 0; sp.value = prevP || -1; }
+  renderPreview();
+}
+function mappedRows() {
+  const ni = +$('#mapNama').value, pi = +$('#mapNopeg').value;
+  const rows = $('#mapHeader').checked ? aoa.slice(1) : aoa;
+  return rows
+    .map(r => ({ nama: String(r[ni] ?? '').trim(), nopeg: pi >= 0 ? String(r[pi] ?? '').trim() : '' }))
+    .filter(p => p.nama);
+}
+function renderPreview() {
+  const rows = mappedRows();
+  const t = $('#mapPreview');
+  t.innerHTML = '<tr><th>#</th><th>Nama</th><th>Nopeg</th></tr>';
+  rows.slice(0, 6).forEach((p, i) => {
+    const tr = t.insertRow();
+    tr.insertCell().textContent = i + 1; tr.insertCell().textContent = p.nama; tr.insertCell().textContent = p.nopeg || '—';
+  });
+  if (rows.length > 6) { const tr = t.insertRow(); const c = tr.insertCell(); c.colSpan = 3; c.textContent = `… dan ${rows.length - 6} lainnya`; c.style.color = '#8a90a2'; }
+  $('#btnApply').textContent = `Gunakan data ini (${rows.length} peserta)`;
+  $('#btnApply').disabled = !rows.length;
+}
+$('#mapSheet').onchange = e => loadSheet(e.target.value);
+$('#mapHeader').onchange = () => buildColumnSelects(false);
+$('#mapNama').onchange = renderPreview;
+$('#mapNopeg').onchange = renderPreview;
+$('#btnApply').onclick = () => {
+  if (phase !== 'idle') return toast('Tunggu pengundian selesai.');
+  const rows = mappedRows();
+  // drop exact duplicates (same nopeg + nama)
+  const seen = new Set(); const uniq = [];
+  rows.forEach(p => { const k = keyOf(p); if (!seen.has(k)) { seen.add(k); uniq.push(p); } });
+  state.participants = uniq;
+  save(); renderCounts();
+  $('#mapper').hidden = true;
+  const dup = rows.length - uniq.length;
+  toast(`${uniq.length} peserta dimuat dari ${fileName}` + (dup ? ` (${dup} duplikat dilewati)` : ''));
+  if (phase === 'idle' && !card.classList.contains('win')) { dName.textContent = 'Siap mengundi'; dNopeg.textContent = `${uniq.length} peserta`; }
+};
+$('#btnTemplate').onclick = () => {
+  if (typeof XLSX === 'undefined') return toast('Library Excel tidak ditemukan.');
+  const ws = XLSX.utils.aoa_to_sheet([
+    ['Nama', 'Nopeg'],
+    ['Budi Santoso', '100001'],
+    ['Siti Aminah', '100002'],
+    ['Andi Pratama', '100003']
+  ]);
+  ws['!cols'] = [{ wch: 32 }, { wch: 14 }];
+  const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, ws, 'Peserta');
+  XLSX.writeFile(book, 'template_peserta.xlsx');
+};
+$('#btnClearPeserta').onclick = () => {
+  if (phase !== 'idle') return;
+  if (!state.participants.length) return;
+  if (!confirm(`Hapus semua ${state.participants.length} peserta?`)) return;
+  state.participants = []; save(); renderCounts();
+};
+
+/* ================= winners ================= */
+function renderWinners() {
+  const ul = $('#winList'); ul.innerHTML = '';
+  if (!state.winners.length) { ul.innerHTML = '<li class="empty" style="display:block">Belum ada pemenang.</li>'; return; }
+  state.winners.forEach((w, i) => {
+    const li = document.createElement('li');
+    const no = document.createElement('div'); no.className = 'no'; no.textContent = i + 1;
+    const info = document.createElement('div');
+    const n = document.createElement('div'); n.className = 'w-name'; n.textContent = w.nama;
+    const sub = document.createElement('div'); sub.className = 'w-sub';
+    sub.textContent = [w.nopeg && 'Nopeg ' + w.nopeg, w.hadiah, new Date(w.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ');
+    info.append(n, sub);
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = 'Batalkan';
+    x.title = 'Batalkan kemenangan (mis. pemenang tidak hadir). Peserta kembali ikut undian.';
+    x.onclick = () => {
+      if (!confirm(`Batalkan kemenangan ${w.nama}?`)) return;
+      state.winners.splice(i, 1); save(); renderWinners(); renderCounts();
+    };
+    li.append(no, info, x); ul.append(li);
+  });
+  const body = ul.closest('.body'); body.scrollTop = body.scrollHeight;
+}
+$('#btnExport').onclick = () => {
+  if (!state.winners.length) return toast('Belum ada pemenang untuk diexport.');
+  const rows = [['No', 'Nama', 'Nopeg', 'Hadiah', 'Waktu']];
+  state.winners.forEach((w, i) => rows.push([i + 1, w.nama, w.nopeg, w.hadiah || '', new Date(w.waktu).toLocaleString('id-ID')]));
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{ wch: 5 }, { wch: 32 }, { wch: 14 }, { wch: 24 }, { wch: 22 }];
+  const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, ws, 'Pemenang');
+  XLSX.writeFile(book, `pemenang_${new Date().toISOString().slice(0, 10)}.xlsx`);
+};
+$('#btnResetWin').onclick = () => {
+  if (!state.winners.length || phase !== 'idle') return;
+  if (!confirm(`Hapus semua ${state.winners.length} pemenang? Semua peserta akan kembali ikut undian.`)) return;
+  state.winners = []; save(); renderWinners(); renderCounts();
+  card.classList.remove('win'); dName.textContent = 'Siap mengundi'; dNopeg.textContent = '—'; btnDraw.textContent = 'MULAI';
+};
+
+/* ================= background (image kept in IndexedDB) ================= */
+const idb = {
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('randomPicker', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('files');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  },
+  async put(k, v) {
+    const db = await this.open();
+    return new Promise((res, rej) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  },
+  async del(k) {
+    const db = await this.open();
+    return new Promise((res, rej) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').delete(k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  },
+  async get(k) {
+    const db = await this.open();
+    return new Promise((res, rej) => { const rq = db.transaction('files').objectStore('files').get(k); rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); });
+  }
+};
+let bgUrl = null;
+async function loadBgImage() {
+  try { const blob = await idb.get('bgImage'); if (blob) { bgUrl && URL.revokeObjectURL(bgUrl); bgUrl = URL.createObjectURL(blob); } }
+  catch (e) { console.warn(e); }
+}
+function applyBg() {
+  const s = S(), bg = $('#bg');
+  bg.style.background = '';
+  if (s.bgType === 'image' && bgUrl) {
+    bg.style.background = `#000 url("${bgUrl}") center / ${s.bgFit} no-repeat`;
+  } else if (s.bgType === 'color') {
+    bg.style.background = s.bgColor;
+  } else {
+    bg.style.background = GRADIENTS[s.bgGradient] || GRADIENTS[0];
+  }
+  $('#overlay').style.opacity = s.overlay / 100;
+  const th = $('#bgThumb');
+  th.style.display = bgUrl ? 'block' : 'none';
+  $('#btnDelBg').style.display = bgUrl ? '' : 'none';
+  if (bgUrl) th.style.backgroundImage = `url("${bgUrl}")`;
+  $$('[data-bg]').forEach(el => el.hidden = el.dataset.bg !== s.bgType);
+  $$('.swatch').forEach((sw, i) => sw.classList.toggle('active', i === s.bgGradient));
+}
+$('#imgInput').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  bgUrl && URL.revokeObjectURL(bgUrl);
+  bgUrl = URL.createObjectURL(f);
+  S().bgType = 'image'; save(); syncSeg(); applyBg();
+  try { await idb.put('bgImage', f); }
+  catch (err) { toast('Gambar tampil, tapi tidak tersimpan untuk sesi berikutnya.'); }
+};
+$('#btnDelBg').onclick = async () => {
+  if (!bgUrl || !confirm('Hapus gambar background?')) return;
+  URL.revokeObjectURL(bgUrl); bgUrl = null;
+  if (S().bgType === 'image') S().bgType = 'gradient';
+  save(); syncSeg(); applyBg();
+  try { await idb.del('bgImage'); } catch (e) { console.warn(e); }
+  toast('Gambar background dihapus.');
+};
+GRADIENTS.forEach((g, i) => {
+  const b = document.createElement('button'); b.className = 'swatch'; b.style.background = g; b.title = 'Gradasi ' + (i + 1);
+  b.onclick = () => { S().bgGradient = i; save(); applyBg(); };
+  $('#swatches').append(b);
+});
+
+/* ================= bind settings controls ================= */
+function bindSeg(id, key, after) {
+  $$(`#${id} button`).forEach(b => b.onclick = () => { S()[key] = b.dataset.v; save(); syncSeg(); after && after(); });
+}
+function syncSeg() {
+  [['segStop', 'stopMode'], ['segBg', 'bgType'], ['segFit', 'bgFit']].forEach(([id, key]) =>
+    $$(`#${id} button`).forEach(b => b.classList.toggle('active', b.dataset.v === S()[key])));
+  $('#durField').style.display = S().stopMode === 'auto' ? '' : 'none';
+}
+bindSeg('segStop', 'stopMode');
+bindSeg('segBg', 'bgType', () => { if (S().bgType === 'image' && !bgUrl) $('#imgInput').click(); applyBg(); });
+bindSeg('segFit', 'bgFit', applyBg);
+
+function bindRange(id, key, out, fmt, after) {
+  const el = $('#' + id), o = $('#' + out);
+  el.value = S()[key]; o.textContent = fmt(S()[key]);
+  el.oninput = () => { S()[key] = +el.value; o.textContent = fmt(+el.value); save(); after && after(); };
+}
+function bindText(id, key) {
+  const el = $('#' + id); el.value = S()[key];
+  el.oninput = () => { S()[key] = el.value; save(); renderText(); };
+}
+function bindCheck(id, key, after) {
+  const el = $('#' + id); el.checked = !!S()[key];
+  el.onchange = () => { S()[key] = el.checked; save(); after && after(); };
+}
+
+function init() {
+  load();
+  bindRange('optSpeed', 'speed', 'outSpeed', v => `${v} nama/detik`);
+  bindRange('optDuration', 'duration', 'outDuration', v => `${v} detik`);
+  bindRange('optSlow', 'slow', 'outSlow', v => v ? `${v} detik` : 'Mati');
+  bindRange('optOverlay', 'overlay', 'outOverlay', v => `${v}%`, applyBg);
+  bindText('optTitle', 'title'); bindText('optSubtitle', 'subtitle'); bindText('optPrize', 'prize');
+  bindCheck('optRemove', 'removeWinner', renderCounts);
+  bindCheck('optSound', 'sound'); bindCheck('optConfetti', 'confetti');
+  const acc = $('#optAccent'); acc.value = S().accent;
+  acc.oninput = () => { S().accent = acc.value; save(); renderText(); };
+  const bc = $('#optBgColor'); bc.value = S().bgColor;
+  bc.oninput = () => { S().bgColor = bc.value; save(); applyBg(); };
+
+  syncSeg(); renderText(); renderCounts(); renderWinners(); applyBg();
+  loadBgImage().then(applyBg);
+  if (state.participants.length) dNopeg.textContent = `${state.participants.length} peserta`;
+}
+init();
+})();
+</script>
+</body>
+</html>
