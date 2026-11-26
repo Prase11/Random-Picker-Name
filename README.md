@@ -6,6 +6,7 @@ Aplikasi undian pemenang acara berbasis browser. Cukup buka `index.html` di Chro
 - **Import peserta dari Excel** (.xlsx / .xls / .csv): kolom Nama dan Nopeg terdeteksi otomatis, bisa dipilih manual, dan ada pratinjau sebelum dipakai. Tersedia tombol unduh template.
 - **Daftar hadiah** beserta stoknya (tombol **+ Kelola** atau Pengaturan → Hadiah): tambah, ubah, dan hapus hadiah sendiri, lengkap dengan hitungan jumlahnya. Saat hadiah dipilih, jumlah pemenang per putaran terisi otomatis sesuai sisa stok dan tetap bisa diubah. Bila jumlah yang diketik melebihi stok, stok hadiah dinaikkan otomatis. Stok berkurang otomatis.
 - **Grand Prize berdasarkan transaksi**: import Excel terpisah (Nama, Nopeg, Jumlah Transaksi) di Pengaturan → Peserta. Pemenang bisa diacak, atau diambil dari transaksi terbanyak dengan jumlah peserta teratas yang bisa diatur (1 = yang terbanyak langsung menang, lebih dari 1 = diacak di antara mereka). Nilai yang sama di batas range ikut dimasukkan.
+- **Syarat peserta per hadiah**: centang Agama dan Employee Status (Permanen / Tidak Permanen) di tiap hadiah. Tidak ada yang dicentang berarti semua peserta berhak. Data dibaca dari kolom Excel Agama dan Employee Status.
 - **Atur kecepatan**: jumlah nama per detik, berhenti otomatis (dengan durasi) atau manual, serta efek melambat sebelum pemenang tampil.
 - **Background**: pilihan gradasi, warna polos, atau gambar sendiri (bisa dihapus), dan pengaturan tingkat gelap.
 - **Tampilan**: judul acara dan sub judul (teks dan warnanya) serta warna aksen bisa diubah.

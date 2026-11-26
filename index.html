@@ -121,6 +121,12 @@
   .card.multi .trx{display:none}
   .section-sep{border:0;border-top:1px solid var(--line);margin:4px 0 18px}
   table.preview tr.in-range td{background:rgba(250,204,21,.14);color:#fff;font-weight:700}
+  .crit{margin-top:12px}
+  .crit-title{font-size:12px;font-weight:600;color:#9aa1b2;margin-bottom:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 11px 4px 9px;font-size:12px;cursor:pointer}
+  .chip input{margin:0;accent-color:var(--accent)}
+  .chip:has(input:checked){border-color:var(--accent);background:rgba(250,204,21,.14)}
   details summary{cursor:pointer;font-size:13px;font-weight:600;color:#c6cad6;margin-bottom:8px}
   .card.spinning .name,.card.spinning .nopeg{filter:blur(.4px)}
   .card.win{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent),0 0 90px color-mix(in srgb,var(--accent) 55%,transparent),0 30px 80px rgba(0,0,0,.45);animation:pop .55s cubic-bezier(.2,1.6,.4,1)}
@@ -279,14 +285,14 @@
       <div class="box">
         <div class="stat"><span>Total peserta</span><b id="sTotal">0</b></div>
         <div class="stat"><span>Sudah menang</span><b id="sWon">0</b></div>
-        <div class="stat" style="margin:0"><span>Tersisa di undian</span><b id="sPool">0</b></div>
+        <div class="stat" style="margin:0"><span>Memenuhi syarat hadiah terpilih</span><b id="sPool">0</b></div>
       </div>
 
       <div class="field" id="fieldMain">
         <span class="field-title">Import dari Excel</span>
         <label class="drop" id="drop">
           <strong>Klik atau tarik file ke sini</strong>
-          <span>.xlsx, .xls, atau .csv. Kolom Nama dan Nopeg terdeteksi otomatis.</span>
+          <span>.xlsx, .xls, atau .csv. Kolom Nama, Nopeg, Agama, dan Employee Status terdeteksi otomatis.</span>
           <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
         </label>
         <div class="btn-row" style="margin-top:10px">
@@ -306,6 +312,10 @@
           <div><label for="mapNama" class="field-title">Kolom Nama</label><select id="mapNama"></select></div>
           <div><label for="mapNopeg" class="field-title">Kolom Nopeg</label><select id="mapNopeg"></select></div>
         </div>
+        <div class="row field">
+          <div><label for="mapAgama" class="field-title">Kolom Agama</label><select id="mapAgama"></select></div>
+          <div><label for="mapStatus" class="field-title">Kolom Employee Status</label><select id="mapStatus"></select></div>
+        </div>
         <div class="field" id="mapTrxField" hidden><label for="mapTrx">Kolom Jumlah Transaksi</label><select id="mapTrx"></select></div>
         <div style="overflow:auto;margin-bottom:12px"><table class="preview" id="mapPreview"></table></div>
         <button class="btn primary block" id="btnApply">Gunakan data ini</button>
@@ -324,7 +334,7 @@
         </div>
         <label class="drop" id="dropGrand">
           <strong>Import Excel Grand Prize</strong>
-          <span>Berisi kolom Nama, Nopeg, dan Jumlah Transaksi.</span>
+          <span>Berisi kolom Nama, Nopeg, Agama, Employee Status, dan Jumlah Transaksi.</span>
           <input type="file" id="fileGrand" accept=".xlsx,.xls,.csv" hidden>
         </label>
         <div class="btn-row" style="margin-top:10px">
@@ -369,6 +379,7 @@
           <label class="qty">Jumlah <input type="number" id="newQty" min="1" step="1" value="1" required></label>
         </div>
         <input type="text" id="newNama" placeholder="Nama hadiah" aria-label="Nama hadiah" style="margin-top:8px">
+        <div id="newCrit"></div>
         <label class="check" style="margin:12px 0"><input type="checkbox" id="newGrand"> Grand Prize</label>
         <button type="submit" class="btn primary block">+ Tambah hadiah</button>
       </form>
@@ -611,16 +622,60 @@ function syncBatch() {
 // identifies a person across the two Excel lists: nopeg first, name as fallback
 const personKey = p => String(p.nopeg || '').trim().toLowerCase() || 'nama:' + String(p.nama || '').trim().toLowerCase();
 const fmtNum = n => Number(n).toLocaleString('id-ID');
-function pool() {
-  if (!S().removeWinner) return state.participants;
-  const won = new Set(state.winners.map(keyOf));
-  const wonGrand = new Set(state.winners.filter(w => w.grandList).map(personKey));
-  return state.participants.filter(p => !won.has(keyOf(p)) && !wonGrand.has(personKey(p)));
+/* ---------- eligibility per prize: religion and employee status ---------- */
+const CRIT = [
+  { key: 'agama', label: 'Agama', base: ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'] },
+  { key: 'status', label: 'Status karyawan', base: ['Permanen', 'Tidak Permanen'] }
+];
+const titleCase = t => t.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+// map the usual spellings found in HR exports onto one value
+function normAgama(v) {
+  const t = String(v ?? '').trim(), x = t.toLowerCase();
+  if (!t || /^[-–]+$/.test(t)) return '';
+  if (/islam|moslem|muslim/.test(x)) return 'Islam';
+  if (/kat(h)?olik|catholic/.test(x)) return 'Katolik';
+  if (/kristen|protestan|christian/.test(x)) return 'Kristen';
+  if (/hindu/.test(x)) return 'Hindu';
+  if (/budd?h/.test(x)) return 'Buddha';
+  if (/kh?ong\s*h?u\s*c/.test(x)) return 'Konghucu';
+  return titleCase(t);
 }
-function grandPool() {
+function normStatus(v) {
+  const t = String(v ?? '').trim(), x = t.toLowerCase();
+  if (!t || /^[-–]+$/.test(t)) return '';
+  if (/\bpkwtt\b/.test(x)) return 'Permanen';
+  if (/(non|tidak|bukan|im)[\s_-]*(permanen|permanent|tetap)|kontrak|contract|\bpkwt\b|temporary|outsourc|alih daya|magang|intern|honor/.test(x)) return 'Tidak Permanen';
+  if (/permanen|permanent|tetap/.test(x)) return 'Permanen';
+  return titleCase(t);
+}
+const critOptions = (c, prize) => [...new Set([...c.base, ...state.participants.map(p => p[c.key]),
+  ...state.grand.map(p => p[c.key]), ...((prize && prize[c.key]) || [])].filter(Boolean))];
+const critText = prize => CRIT.filter(c => prize && prize[c.key] && prize[c.key].length)
+  .map(c => `${c.label}: ${prize[c.key].join(', ')}`).join('; ');
+const mainByKey = () => new Map(state.participants.map(p => [personKey(p), p]));
+// a Grand Prize row without religion/status borrows it from the main list (same nopeg)
+const attrOf = (p, key, main) => p[key] || (main && main.get(personKey(p))?.[key]) || '';
+function eligible(list, prize) {
+  const rules = CRIT.filter(c => prize && prize[c.key] && prize[c.key].length);
+  if (!rules.length) return list;
+  const main = mainByKey();
+  return list.filter(p => rules.every(c => prize[c.key].includes(attrOf(p, c.key, main))));
+}
+// pass null to get everyone still in the draw, without the prize criteria
+function pool(prize = currentPrize()) {
+  let list = state.participants;
+  if (S().removeWinner) {
+    const won = new Set(state.winners.map(keyOf));
+    const wonGrand = new Set(state.winners.filter(w => w.grandList).map(personKey));
+    list = list.filter(p => !won.has(keyOf(p)) && !wonGrand.has(personKey(p)));
+  }
+  return eligible(list, prize);
+}
+const grandPrize = () => currentPrize()?.grand ? currentPrize() : prizes().find(p => p.grand) || null;
+function grandPool(prize = grandPrize()) {
   const out = new Set(state.gugur);
   state.winners.forEach(w => { if (w.grandList || S().grandExcludeWinners) out.add(personKey(w)); });
-  return state.grand.filter(p => !out.has(personKey(p)));
+  return eligible(state.grand.filter(p => !out.has(personKey(p))), prize);
 }
 // Grand Prize uses its own list, except in random mode when nothing was imported
 const usesGrandList = p => !!(p && p.grand && (S().grandMode === 'top' || state.grand.length));
@@ -812,9 +867,12 @@ function startDraw() {
   drawGrand = usesGrandList(drawPrize);
   drawByTop = drawGrand && S().grandMode === 'top';
   tieNote = '';
-  drawPool = drawGrand ? grandPool() : pool();
+  drawPool = drawGrand ? grandPool(drawPrize) : pool(drawPrize);
   if (!drawPool.length) {
-    if (drawGrand) {
+    const rules = critText(drawPrize);
+    if (rules && (drawGrand ? grandPool(null) : pool(null)).length) {
+      toast(`Tidak ada peserta yang memenuhi syarat hadiah ini (${rules}). Cek syarat di Pengaturan → Hadiah, atau import ulang Excel yang berisi Agama dan Employee Status.`);
+    } else if (drawGrand) {
       toast(state.grand.length ? 'Semua peserta Grand Prize sudah menang atau dibatalkan.'
         : 'Data Grand Prize belum diimport. Import di Pengaturan → Peserta, atau pilih cara Acak.');
     } else {
@@ -825,7 +883,7 @@ function startDraw() {
   }
   const asked = Math.max(1, S().batch | 0);
   let n = Math.min(asked, drawPool.length);
-  let note = n < asked ? `Peserta tersisa hanya ${drawPool.length}, jadi yang diundi ${n} orang.` : '';
+  let note = n < asked ? `Peserta ${critText(drawPrize) ? 'yang memenuhi syarat' : 'tersisa'} hanya ${drawPool.length}, jadi yang diundi ${n} orang.` : '';
   if (drawPrize) {
     const left = remainingOf(drawPrize);
     if (S().batchTyped && n > left) {
@@ -899,9 +957,9 @@ function finish(winners) {
     else winners.forEach((w, i) => cells[i].lastChild.textContent = `${w.nopeg || '—'} · ${fmtNum(w.transaksi)} trx`);
   }
   card.classList.remove('spinning'); void card.offsetWidth; card.classList.add('win');
-  const now = new Date().toISOString();
+  const now = new Date().toISOString(), main = mainByKey();
   winners.forEach(w => state.winners.push({
-    nama: w.nama, nopeg: w.nopeg,
+    nama: w.nama, nopeg: w.nopeg, agama: attrOf(w, 'agama', main), status: attrOf(w, 'status', main),
     prizeId: drawPrize ? drawPrize.id : '', hadiah: prizeLabel(drawPrize), waktu: now,
     ...(drawGrand ? { grandList: true, byTop: drawByTop, transaksi: w.transaksi } : {})
   }));
@@ -956,6 +1014,7 @@ function confFrame() {
 
 /* ================= drawers ================= */
 function openDrawer(id) {
+  if (id === 'settings') renderPrizeEditor();
   $$('.drawer').forEach(d => d.classList.toggle('open', d.id === id));
   $('#scrim').classList.add('show');
 }
@@ -965,6 +1024,7 @@ $('#btnWinners').onclick = () => openDrawer('winnersDrawer');
 $('#scrim').onclick = closeDrawers;
 $$('[data-close]').forEach(b => b.onclick = closeDrawers);
 function showTab(name) {
+  if (name === 'hadiah') renderPrizeEditor();
   $$('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === name));
   $$('.pane').forEach(p => p.classList.toggle('active', p.dataset.pane === name));
 }
@@ -1034,35 +1094,45 @@ function buildColumnSelects(autodetect) {
   const width = aoa.reduce((m, r) => Math.max(m, r.length), 0);
   const head = aoa[0] || [];
   const labels = Array.from({ length: width }, (_, i) => hasHeader && String(head[i] || '').trim() ? `${colLetter(i)} – ${head[i]}` : `Kolom ${colLetter(i)}`);
-  const sn = $('#mapNama'), sp = $('#mapNopeg'), st = $('#mapTrx');
-  const prevN = sn.value, prevP = sp.value, prevT = st.value;
-  sn.innerHTML = ''; sp.innerHTML = ''; st.innerHTML = '';
+  const sn = $('#mapNama'), sp = $('#mapNopeg'), st = $('#mapTrx'), sa = $('#mapAgama'), ss = $('#mapStatus');
+  const prevN = sn.value, prevP = sp.value, prevT = st.value, prevA = sa.value, prevS = ss.value;
+  sn.innerHTML = ''; sp.innerHTML = ''; st.innerHTML = ''; sa.innerHTML = ''; ss.innerHTML = '';
+  [sa, ss].forEach(el => { el.add(new Option('(tidak ada)', '-1')); labels.forEach((l, i) => el.add(new Option(l, i))); });
   labels.forEach((l, i) => st.add(new Option(l, i)));
   sp.add(new Option('(tidak ada)', '-1'));
   labels.forEach((l, i) => { sn.add(new Option(l, i)); sp.add(new Option(l, i)); });
   if (autodetect) {
     const h = head.map(x => String(x).toLowerCase().trim());
+    const ai = h.findIndex(x => /agama|religion/.test(x));
+    let si = h.findIndex(x => /employee\s*(status|type)|emp\.?\s*stat|status\s*(karyawan|pegawai|kerja|kepegawaian)|kepegawaian/.test(x));
+    if (si < 0) si = h.findIndex(x => /status|permanen|permanent/.test(x) && !/nikah|kawin|marital|keluarga|transaksi/.test(x));
     let ni = h.findIndex(x => /nama|name/.test(x));
     let pi = h.findIndex(x => /nopeg|no\.?\s*peg|nomor\s*peg|no\s*pegawai/.test(x));
     if (pi < 0) pi = h.findIndex(x => /\bnip\b|\bnik\b|\bnrp\b|\bid\b|nomor|^no\.?\s*(induk|karyawan)/.test(x));
     if (ni < 0) ni = 0;
     if (pi < 0) pi = width > 1 ? (ni === 0 ? 1 : 0) : -1;
-    if (pi === ni) pi = -1;
+    if (pi === ni || (pi >= 0 && (pi === ai || pi === si))) pi = -1;
     let ti = h.findIndex(x => /(jumlah|total|jml).*(transaksi|trx)/.test(x));
     if (ti < 0) ti = h.findIndex((x, i) => i !== ni && i !== pi && /transaksi|trx/.test(x));
     if (ti < 0) ti = h.findIndex((x, i) => i !== ni && i !== pi && /pembelian|belanja|jumlah|jml|total/.test(x));
+    if (ti < 0) for (let i = width - 1; i >= 0 && ti < 0; i--) if (![ni, pi, ai, si].includes(i)) ti = i;
     if (ti < 0) ti = width - 1;
+    sa.value = ai; ss.value = si;
     if (mapTarget === 'grand' && ti === pi) pi = -1;
     sn.value = ni; sp.value = pi; st.value = ti;
-  } else { sn.value = prevN || 0; sp.value = prevP || -1; st.value = prevT || 0; }
+  } else { sn.value = prevN || 0; sp.value = prevP || -1; st.value = prevT || 0; sa.value = prevA || -1; ss.value = prevS || -1; }
   renderPreview();
 }
 function mappedRows() {
   const ni = +$('#mapNama').value, pi = +$('#mapNopeg').value;
   const rows = $('#mapHeader').checked ? aoa.slice(1) : aoa;
   return rows
-    .map(r => ({ nama: String(r[ni] ?? '').trim(), nopeg: pi >= 0 ? String(r[pi] ?? '').trim() : '' }))
+    .map(r => ({ nama: String(r[ni] ?? '').trim(), nopeg: pi >= 0 ? String(r[pi] ?? '').trim() : '', ...rowAttrs(r) }))
     .filter(p => p.nama);
+}
+function rowAttrs(r) {
+  const ai = +$('#mapAgama').value, si = +$('#mapStatus').value;
+  return { agama: ai >= 0 ? normAgama(r[ai]) : '', status: si >= 0 ? normStatus(r[si]) : '' };
 }
 // accepts 25, "1.500", "1,500", "Rp 2.000.000", "12 transaksi"; returns null for anything else
 function parseCount(v) {
@@ -1085,8 +1155,9 @@ function grandRows() {
     if (!nama) return;
     const trx = parseCount((aoaRaw[i + skipHead] || [])[ti] ?? '');
     if (trx === null) { skipped++; return; }
-    const k = personKey({ nama, nopeg }), old = byKey.get(k);
-    if (old) { old.transaksi += trx; merged++; } else byKey.set(k, { nama, nopeg, transaksi: trx });
+    const k = personKey({ nama, nopeg }), old = byKey.get(k), attr = rowAttrs(r);
+    if (old) { old.transaksi += trx; old.agama ||= attr.agama; old.status ||= attr.status; merged++; }
+    else byKey.set(k, { nama, nopeg, transaksi: trx, ...attr });
   });
   return { rows: [...byKey.values()], skipped, merged };
 }
@@ -1095,14 +1166,21 @@ function renderPreview() {
   const info = grandMap ? grandRows() : null;
   const rows = grandMap ? info.rows : mappedRows();
   const t = $('#mapPreview');
-  t.innerHTML = '<tr><th>#</th><th>Nama</th><th>Nopeg</th>' + (grandMap ? '<th>Transaksi</th>' : '') + '</tr>';
+  t.innerHTML = '<tr><th>#</th><th>Nama</th><th>Nopeg</th><th>Agama</th><th>Status</th>' + (grandMap ? '<th>Transaksi</th>' : '') + '</tr>';
   rows.slice(0, 6).forEach((p, i) => {
     const tr = t.insertRow();
-    tr.insertCell().textContent = i + 1; tr.insertCell().textContent = p.nama; tr.insertCell().textContent = p.nopeg || '—';
+    [i + 1, p.nama, p.nopeg || '—', p.agama || '—', p.status || '—'].forEach(v => tr.insertCell().textContent = v);
     if (grandMap) tr.insertCell().textContent = fmtNum(p.transaksi);
   });
-  const note = (text, color) => { const c = t.insertRow().insertCell(); c.colSpan = 4; c.textContent = text; c.style.color = color; c.style.whiteSpace = 'normal'; };
+  const note = (text, color) => { const c = t.insertRow().insertCell(); c.colSpan = 6; c.textContent = text; c.style.color = color; c.style.whiteSpace = 'normal'; };
   if (rows.length > 6) note(`… dan ${rows.length - 6} lainnya`, '#8a90a2');
+  // let the operator check how religion and status were read
+  CRIT.forEach(c => {
+    const count = {};
+    rows.forEach(p => { const v = p[c.key] || '(kosong)'; count[v] = (count[v] || 0) + 1; });
+    if (+$(c.key === 'agama' ? '#mapAgama' : '#mapStatus').value >= 0)
+      note(`${c.label} terbaca: ` + Object.entries(count).map(([v, n]) => `${v} (${n})`).join(', '), '#a7f3d0');
+  });
   if (info && info.merged) note(`${info.merged} baris milik orang yang sama dijumlahkan transaksinya.`, '#fcd34d');
   if (info && info.skipped) note(`${info.skipped} baris dilewati karena jumlah transaksinya kosong atau bukan angka.`, '#fca5a5');
   $('#btnApply').textContent = `Gunakan data ${grandMap ? 'Grand Prize ' : 'ini '}(${rows.length} peserta)`;
@@ -1113,12 +1191,14 @@ $('#mapHeader').onchange = () => buildColumnSelects(false);
 $('#mapNama').onchange = renderPreview;
 $('#mapNopeg').onchange = renderPreview;
 $('#mapTrx').onchange = renderPreview;
+$('#mapAgama').onchange = renderPreview;
+$('#mapStatus').onchange = renderPreview;
 $('#btnApply').onclick = () => {
   if (phase !== 'idle') return toast('Tunggu pengundian selesai.');
   if (mapTarget === 'grand') {
     const { rows: list, skipped } = grandRows();
     state.grand = list; state.gugur = [];
-    save(); renderCounts();
+    save(); renderCounts(); renderPrizeEditor();
     $('#mapper').hidden = true;
     return toast(`${list.length} peserta Grand Prize dimuat dari ${fileName}` + (skipped ? ` (${skipped} baris dilewati)` : ''));
   }
@@ -1127,7 +1207,7 @@ $('#btnApply').onclick = () => {
   const seen = new Set(); const uniq = [];
   rows.forEach(p => { const k = keyOf(p); if (!seen.has(k)) { seen.add(k); uniq.push(p); } });
   state.participants = uniq;
-  save(); renderCounts();
+  save(); renderCounts(); renderPrizeEditor();
   $('#mapper').hidden = true;
   const dup = rows.length - uniq.length;
   toast(`${uniq.length} peserta dimuat dari ${fileName}` + (dup ? ` (${dup} duplikat dilewati)` : ''));
@@ -1136,24 +1216,24 @@ $('#btnApply').onclick = () => {
 $('#btnTemplate').onclick = () => {
   if (typeof XLSX === 'undefined') return toast('Library Excel tidak ditemukan.');
   const ws = XLSX.utils.aoa_to_sheet([
-    ['Nama', 'Nopeg'],
-    ['Budi Santoso', '100001'],
-    ['Siti Aminah', '100002'],
-    ['Andi Pratama', '100003']
+    ['Nama', 'Nopeg', 'Agama', 'Employee Status'],
+    ['Budi Santoso', '100001', 'Islam', 'Permanen'],
+    ['Siti Aminah', '100002', 'Islam', 'Tidak Permanen'],
+    ['Andi Pratama', '100003', 'Kristen', 'Permanen']
   ]);
-  ws['!cols'] = [{ wch: 32 }, { wch: 14 }];
+  ws['!cols'] = [{ wch: 32 }, { wch: 14 }, { wch: 14 }, { wch: 20 }];
   const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, ws, 'Peserta');
   XLSX.writeFile(book, 'template_peserta.xlsx');
 };
 $('#btnTemplateGrand').onclick = () => {
   if (typeof XLSX === 'undefined') return toast('Library Excel tidak ditemukan.');
   const ws = XLSX.utils.aoa_to_sheet([
-    ['Nama', 'Nopeg', 'Jumlah Transaksi'],
-    ['Budi Santoso', '100001', 12],
-    ['Siti Aminah', '100002', 27],
-    ['Andi Pratama', '100003', 8]
+    ['Nama', 'Nopeg', 'Agama', 'Employee Status', 'Jumlah Transaksi'],
+    ['Budi Santoso', '100001', 'Islam', 'Permanen', 12],
+    ['Siti Aminah', '100002', 'Islam', 'Tidak Permanen', 27],
+    ['Andi Pratama', '100003', 'Kristen', 'Permanen', 8]
   ]);
-  ws['!cols'] = [{ wch: 32 }, { wch: 14 }, { wch: 20 }];
+  ws['!cols'] = [{ wch: 32 }, { wch: 14 }, { wch: 14 }, { wch: 20 }, { wch: 20 }];
   const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, ws, 'Grand Prize');
   XLSX.writeFile(book, 'template_grand_prize.xlsx');
 };
@@ -1194,15 +1274,15 @@ function renderWinners() {
 }
 $('#btnExport').onclick = () => {
   if (!state.winners.length) return toast('Belum ada pemenang untuk diexport.');
-  const rows = [['No', 'Nama', 'Nopeg', 'Hadiah', 'Waktu', 'Jumlah Transaksi']];
-  state.winners.forEach((w, i) => rows.push([i + 1, w.nama, w.nopeg, w.hadiah || '', new Date(w.waktu).toLocaleString('id-ID'), w.grandList ? w.transaksi : '']));
+  const rows = [['No', 'Nama', 'Nopeg', 'Hadiah', 'Waktu', 'Jumlah Transaksi', 'Agama', 'Employee Status']];
+  state.winners.forEach((w, i) => rows.push([i + 1, w.nama, w.nopeg, w.hadiah || '', new Date(w.waktu).toLocaleString('id-ID'), w.grandList ? w.transaksi : '', w.agama || '', w.status || '']));
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = [{ wch: 5 }, { wch: 32 }, { wch: 14 }, { wch: 24 }, { wch: 22 }, { wch: 18 }];
+  ws['!cols'] = [{ wch: 5 }, { wch: 32 }, { wch: 14 }, { wch: 24 }, { wch: 22 }, { wch: 18 }, { wch: 14 }, { wch: 18 }];
   const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, ws, 'Pemenang');
-  const rekap = [['Sponsor', 'Hadiah', 'Jumlah', 'Sudah diundi', 'Sisa']];
-  prizes().forEach(p => rekap.push([p.sponsor || '', (p.grand ? '[GRAND PRIZE] ' : '') + (p.nama || ''), p.qty | 0, usedOf(p), remainingOf(p)]));
+  const rekap = [['Sponsor', 'Hadiah', 'Jumlah', 'Sudah diundi', 'Sisa', 'Syarat peserta']];
+  prizes().forEach(p => rekap.push([p.sponsor || '', (p.grand ? '[GRAND PRIZE] ' : '') + (p.nama || ''), p.qty | 0, usedOf(p), remainingOf(p), critText(p) || 'Semua peserta']));
   const ws2 = XLSX.utils.aoa_to_sheet(rekap);
-  ws2['!cols'] = [{ wch: 14 }, { wch: 56 }, { wch: 8 }, { wch: 13 }, { wch: 6 }];
+  ws2['!cols'] = [{ wch: 14 }, { wch: 56 }, { wch: 8 }, { wch: 13 }, { wch: 6 }, { wch: 44 }];
   XLSX.utils.book_append_sheet(book, ws2, 'Rekap Hadiah');
   XLSX.writeFile(book, `pemenang_${new Date().toISOString().slice(0, 10)}.xlsx`);
 };
@@ -1214,7 +1294,33 @@ $('#btnResetWin').onclick = () => {
 };
 
 /* ================= prize editor & operator controls ================= */
+// checkbox chips; nothing ticked means the criterion does not restrict anyone
+function critBlocks(prize, onChange) {
+  const frag = document.createDocumentFragment();
+  CRIT.forEach(c => {
+    const box = document.createElement('div'); box.className = 'crit';
+    const title = document.createElement('div'); title.className = 'crit-title';
+    title.textContent = `${c.label} yang berhak (kosong = semua)`;
+    const chips = document.createElement('div'); chips.className = 'chips';
+    critOptions(c, prize).forEach(v => {
+      const label = document.createElement('label'); label.className = 'chip';
+      const input = document.createElement('input'); input.type = 'checkbox'; input.value = v; input.dataset.crit = c.key;
+      input.checked = !!(prize && prize[c.key] && prize[c.key].includes(v));
+      input.onchange = () => onChange && onChange(c.key, $$('input:checked', chips).map(x => x.value));
+      label.append(input, v); chips.append(label);
+    });
+    box.append(title, chips); frag.append(box);
+  });
+  return frag;
+}
+function renderNewCrit() {
+  const wrap = $('#newCrit');
+  const picked = {};
+  CRIT.forEach(c => picked[c.key] = $$(`input[data-crit=${c.key}]:checked`, wrap).map(x => x.value));
+  wrap.replaceChildren(critBlocks(picked));
+}
 function renderPrizeEditor() {
+  renderNewCrit();
   const wrap = $('#prizeList');
   wrap.replaceChildren();
   prizes().forEach((p, i) => {
@@ -1225,6 +1331,8 @@ function renderPrizeEditor() {
       '<label class="qty">Jumlah <input type="number" data-k="qty" min="1" step="1"></label>' +
       '<button type="button" class="btn danger" data-del title="Hapus hadiah ini" style="flex:0 0 auto">Hapus</button></div>' +
       '<input type="text" data-k="nama" placeholder="Nama hadiah" style="margin-top:8px">' +
+      '<div data-critbox></div>' +
+      '<div class="hint" data-eligible style="color:#a7f3d0"></div>' +
       '<div class="row" style="margin-top:10px;justify-content:space-between">' +
       '<label class="check" style="margin:0;flex:0 0 auto"><input type="checkbox" data-k="grand"> Grand Prize</label>' +
       '<span class="hint" style="margin:0;text-align:right" data-used></span></div>';
@@ -1233,7 +1341,13 @@ function renderPrizeEditor() {
     $('[data-k=qty]', box).value = p.qty | 0;
     $('[data-k=grand]', box).checked = !!p.grand;
     const used = $('[data-used]', box);
-    const upd = () => { used.textContent = `Terundi ${usedOf(p)} · sisa ${remainingOf(p)}`; box.classList.toggle('used-up', !remainingOf(p)); };
+    const upd = () => {
+      used.textContent = `Terundi ${usedOf(p)} · sisa ${remainingOf(p)}`; box.classList.toggle('used-up', !remainingOf(p));
+      const list = usesGrandList(p) ? state.grand : state.participants;
+      $('[data-eligible]', box).textContent = critText(p) && list.length
+        ? `Memenuhi syarat: ${(usesGrandList(p) ? grandPool(p) : pool(p)).length} peserta` : '';
+    };
+    $('[data-critbox]', box).append(critBlocks(p, (key, values) => { p[key] = values; save(); upd(); renderCounts(); }));
     upd();
     $$('[data-k]', box).forEach(el => el.addEventListener('input', () => {
       const k = el.dataset.k;
@@ -1261,10 +1375,11 @@ $('#formPrize').onsubmit = e => {
   if (!sponsor && !nama) return toast('Isi sponsor atau nama hadiah dulu.');
   if (!(qty >= 1)) return toast('Jumlah hadiah minimal 1.');
   const p = { id: 'p' + Date.now().toString(36), sponsor, nama, qty, grand: $('#newGrand').checked };
+  CRIT.forEach(c => p[c.key] = $$(`#newCrit input[data-crit=${c.key}]:checked`).map(x => x.value));
   const g = prizes().findIndex(x => x.grand);          // keep Grand Prize at the end of the list
   prizes().splice(p.grand || g < 0 ? prizes().length : g, 0, p);
   if (prizes().length === 1) { S().currentPrize = p.id; syncBatch(); }
-  save(); e.target.reset(); renderPrizeEditor(); renderCounts(); renderText();
+  save(); e.target.reset(); $('#newCrit').replaceChildren(); renderPrizeEditor(); renderCounts(); renderText();
   toast(`Hadiah "${prizeLabel(p)}" ditambahkan, jumlah ${qty}.`);
 };
 $('#btnDefaultPrize').onclick = () => {
