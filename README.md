@@ -4,9 +4,10 @@ Aplikasi undian pemenang acara berbasis browser. Cukup buka `index.html` di Chro
 
 ## Fitur
 - **Import peserta dari Excel** (.xlsx / .xls / .csv): kolom Nama dan Nopeg terdeteksi otomatis, bisa dipilih manual, dan ada pratinjau sebelum dipakai. Tersedia tombol unduh template.
+- **Daftar hadiah** beserta stoknya (Pengaturan → Hadiah). Saat hadiah dipilih, jumlah pemenang per putaran terisi otomatis sesuai sisa stok dan tetap bisa diubah. Bila jumlah yang diketik melebihi stok, stok hadiah dinaikkan otomatis. Stok berkurang otomatis.
 - **Atur kecepatan**: jumlah nama per detik, berhenti otomatis (dengan durasi) atau manual, serta efek melambat sebelum pemenang tampil.
 - **Background**: pilihan gradasi, warna polos, atau gambar sendiri (bisa dihapus), dan pengaturan tingkat gelap.
-- **Tampilan**: judul acara, sub judul, nama hadiah, dan warna aksen bisa diubah.
+- **Tampilan**: judul acara, sub judul, dan warna aksen bisa diubah.
 - **Daftar pemenang**: export ke Excel, dan kemenangan bisa dibatalkan bila pemenang tidak hadir.
 - Opsi agar pemenang tidak ikut diundi lagi. Konfeti dan suara bisa dimatikan.
 - Semua data tersimpan otomatis di browser.
@@ -20,4 +21,6 @@ Aplikasi undian pemenang acara berbasis browser. Cukup buka `index.html` di Chro
 | `Esc` | Tutup panel |
 
 ## Catatan
-Folder `lib/` berisi [SheetJS](https://sheetjs.com) untuk membaca dan menulis file Excel. Folder ini harus berada di samping `index.html`.
+Folder `fonts/` berisi font [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans) (lisensi OFL, lihat `fonts/OFL.txt`).
+
+Folder `lib/` berisi [SheetJS](https://sheetjs.com) untuk membaca dan menulis file Excel. Folder `lib/` dan `fonts/` harus berada di samping `index.html`.

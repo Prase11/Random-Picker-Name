@@ -6,6 +6,8 @@
 <title>Random Picker Pemenang</title>
 <script src="lib/xlsx.full.min.js"></script>
 <style>
+  /* Plus Jakarta Sans (SIL Open Font License, see fonts/OFL.txt), bundled so it works offline */
+  @font-face{font-family:"Plus Jakarta Sans";src:url("fonts/PlusJakartaSans.ttf") format("truetype");font-weight:200 800;font-style:normal;font-display:swap}
   :root{
     --accent:#facc15;
     --ink:#ffffff;
@@ -14,7 +16,7 @@
     --panel-2:#1b1f2a;
     --line:rgba(255,255,255,.12);
     --radius:14px;
-    --font:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    --font:"Plus Jakarta Sans","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;overflow:hidden;background:#0b0d12;color:var(--ink);font-family:var(--font)}
@@ -37,8 +39,39 @@
   .stage{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:72px 24px 40px;gap:18px}
   .subtitle{font-size:clamp(14px,1.6vw,22px);letter-spacing:.28em;text-transform:uppercase;color:var(--ink-soft);font-weight:600}
   h1.title{margin:0;font-size:clamp(32px,5.2vw,76px);font-weight:800;line-height:1.05;text-shadow:0 4px 30px rgba(0,0,0,.45);max-width:18ch}
-  .prize{display:none;font-size:clamp(16px,2vw,28px);font-weight:700;color:#111;background:var(--accent);padding:8px 22px;border-radius:999px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
-  .prize.show{display:inline-block}
+  .prize{display:none;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;max-width:92vw;font-size:clamp(16px,2vw,28px);font-weight:600;color:#111;background:var(--accent);padding:8px 24px;border-radius:999px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+  .prize.show{display:inline-flex}
+  .prize b{font-weight:800}
+  .prize .tag{font-size:.55em;font-weight:800;letter-spacing:.22em;background:#111;color:var(--accent);padding:4px 12px;border-radius:999px}
+  .prize.grand{font-size:clamp(20px,2.6vw,36px);padding:12px 30px}
+
+  /* multi-winner grid */
+  .stage > *{flex-shrink:0}
+  .stage.compact{gap:12px;padding-top:64px;padding-bottom:20px}
+  .stage.compact .card .label{height:1.2em}
+  .stage.compact .meta{display:none}
+  .stage.dense .subtitle,.stage.dense h1.title,.stage.dense .card .label{display:none}
+  .stage.dense .draw{padding:10px 40px;font-size:20px}
+  .stage.compact h1.title{font-size:clamp(24px,3.2vw,48px)}
+  .card.multi{width:min(1500px,96vw);padding:20px 22px}
+  .card.multi .name,.card.multi .nopeg{display:none}
+  .grid{display:none;width:100%;flex-wrap:wrap;justify-content:center;gap:10px}
+  .card.multi .grid{display:flex}
+  .cell{flex:0 0 calc((100% - (var(--cols) - 1) * 10px) / var(--cols));min-width:0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:.45em .6em;font-size:var(--gfs)}
+  .cell .gname{font-weight:800;line-height:1.15;height:2.3em;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+  .cell .gnopeg{height:1.3em;line-height:1.3em;font-size:.7em;color:var(--ink-soft);font-variant-numeric:tabular-nums;letter-spacing:.05em;margin-top:2px}
+  .card.win .cell{border-color:color-mix(in srgb,var(--accent) 65%,transparent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+  .card.win .cell .gname{color:var(--accent)}
+
+  /* operator control bar (top-left) */
+  .controlbar{position:fixed;top:14px;left:18px;z-index:11;display:flex;gap:14px;align-items:center;background:rgba(0,0,0,.4);border:1px solid var(--line);border-radius:14px;padding:6px 12px;backdrop-filter:blur(6px);opacity:.5;transition:opacity .2s;font-size:13px;max-width:calc(100vw - 500px)}
+  .controlbar:hover,.controlbar:focus-within{opacity:1}
+  .controlbar label{display:flex;align-items:center;gap:8px;white-space:nowrap;color:var(--ink-soft);min-width:0}
+  .controlbar select{width:auto;min-width:0;max-width:440px;padding:6px 10px;background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:8px}
+  .controlbar input[type=number]{width:64px;padding:6px 8px;background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:8px}
+  select option{background:#1b1f2a;color:#fff}
+  .prize-row .row{gap:8px}
+  .prize-row.used-up{opacity:.6}
 
   .card{position:relative;width:min(1100px,92vw);min-height:clamp(200px,30vh,330px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:28px 32px;border-radius:28px;background:rgba(10,12,18,.48);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(14px);box-shadow:0 30px 80px rgba(0,0,0,.45);transition:transform .3s,box-shadow .3s,border-color .3s}
   .card .label{font-size:clamp(13px,1.3vw,18px);letter-spacing:.3em;text-transform:uppercase;color:var(--accent);font-weight:700;height:1.4em;opacity:0;transition:opacity .3s}
@@ -71,8 +104,8 @@
   .drawer .body{flex:1;overflow:auto;padding:18px 20px 30px}
   .close{background:none;border:0;font-size:26px;line-height:1;cursor:pointer;color:#aab}
 
-  .tabs{display:flex;gap:4px;padding:10px 20px 0;border-bottom:1px solid var(--line)}
-  .tab{background:none;border:0;padding:10px 12px;cursor:pointer;color:#9aa1b2;border-bottom:2px solid transparent;font-weight:600;font-size:14px}
+  .tabs{display:flex;gap:2px;padding:10px 12px 0;border-bottom:1px solid var(--line)}
+  .tab{background:none;border:0;padding:10px 8px;cursor:pointer;color:#9aa1b2;border-bottom:2px solid transparent;font-weight:600;font-size:13px;white-space:nowrap}
   .tab.active{color:#fff;border-bottom-color:var(--accent)}
   .pane{display:none}
   .pane.active{display:block}
@@ -136,6 +169,11 @@
 <div id="overlay"></div>
 <canvas id="confetti"></canvas>
 
+<div class="controlbar">
+  <label>Hadiah <select id="selPrize"></select></label>
+  <label title="Berapa pemenang diundi sekaligus dalam satu putaran">Pemenang / putaran <input type="number" id="inBatch" min="1" max="100" step="1"></label>
+</div>
+
 <div class="topbar">
   <button class="icon-btn" id="btnWinners" title="Daftar pemenang">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
@@ -159,6 +197,7 @@
     <div class="label">Selamat kepada</div>
     <div class="name" id="dName">Siap mengundi</div>
     <div class="nopeg" id="dNopeg">—</div>
+    <div class="grid" id="grid"></div>
   </div>
   <button class="draw" id="btnDraw">MULAI</button>
   <div class="meta">Peserta tersisa <b id="poolCount">0</b> dari <b id="totalCount">0</b> &nbsp;·&nbsp; tekan <kbd>Spasi</kbd> untuk mulai / berhenti</div>
@@ -171,6 +210,7 @@
   <header><h2>Pengaturan</h2><button class="close" data-close>&times;</button></header>
   <nav class="tabs">
     <button class="tab active" data-tab="peserta">Peserta</button>
+    <button class="tab" data-tab="hadiah">Hadiah</button>
     <button class="tab" data-tab="kecepatan">Kecepatan</button>
     <button class="tab" data-tab="tampilan">Tampilan</button>
     <button class="tab" data-tab="background">Background</button>
@@ -218,6 +258,20 @@
       </div>
     </section>
 
+    <!-- Hadiah -->
+    <section class="pane" data-pane="hadiah">
+      <div class="box">
+        <div class="stat"><span>Total hadiah</span><b id="hTotal">0</b></div>
+        <div class="stat" style="margin:0"><span>Sisa belum diundi</span><b id="hSisa">0</b></div>
+      </div>
+      <p class="hint" style="margin:0 0 14px">Pilih hadiah dan jumlah pemenang per putaran di pojok kiri atas layar utama. Stok berkurang otomatis setiap ada pemenang, dan kembali bila kemenangan dibatalkan. Bila Anda mengetik jumlah pemenang melebihi sisa stok, jumlah hadiahnya otomatis dinaikkan.</p>
+      <div id="prizeList"></div>
+      <div class="btn-row">
+        <button class="btn primary" id="btnAddPrize">+ Tambah hadiah</button>
+        <button class="btn" id="btnDefaultPrize">Muat ulang daftar Doorprize Jumat</button>
+      </div>
+    </section>
+
     <!-- Kecepatan -->
     <section class="pane" data-pane="kecepatan">
       <div class="field">
@@ -254,11 +308,6 @@
     <section class="pane" data-pane="tampilan">
       <div class="field"><label for="optTitle">Judul acara</label><input type="text" id="optTitle"></div>
       <div class="field"><label for="optSubtitle">Teks kecil di atas judul</label><input type="text" id="optSubtitle"></div>
-      <div class="field">
-        <label for="optPrize">Hadiah putaran ini</label>
-        <input type="text" id="optPrize" placeholder="contoh: Sepeda Motor">
-        <div class="hint">Tampil di atas kartu dan ikut tercatat di daftar pemenang. Kosongkan untuk menyembunyikan.</div>
-      </div>
       <div class="field">
         <span class="field-title">Warna aksen</span>
         <div class="row" style="justify-content:flex-start">
@@ -346,14 +395,28 @@ const GRADIENTS = [
   'linear-gradient(135deg,#831843 0%,#4c1d95 100%)',
   'linear-gradient(135deg,#0c4a6e 0%,#155e75 40%,#134e4a 100%)'
 ];
+// Daftar Doorprize Jumat. Grand Prize ditaruh paling akhir karena biasanya diundi terakhir.
+const DEFAULT_PRIZES = [
+  { id: 'aerohajj',   sponsor: 'Aerohajj', nama: 'Voucher Potongan Umroh Rp1 juta', qty: 5 },
+  { id: 'invio',      sponsor: 'Invio',    nama: "Voucher Nanny's Pavillion Restaurant Rp100 ribu", qty: 50 },
+  { id: 'radwah-scarf', sponsor: 'Radwah', nama: "Exclusive Scarf Printing (size reguler / non-syar'i), s.d. 31 Des 2026", qty: 5 },
+  { id: 'radwah-100', sponsor: 'Radwah',   nama: 'E-Voucher Belanja Rp100.000 + subsidi ongkir maks. Rp25.000, s.d. 31 Des 2026', qty: 5 },
+  { id: 'radwah-50',  sponsor: 'Radwah',   nama: 'E-Voucher Belanja Rp50.000 + subsidi ongkir maks. Rp25.000, s.d. 31 Des 2026', qty: 15 },
+  { id: 'fithub',     sponsor: 'Fithub',   nama: 'Voucher 3 Days Free Trial All Branch (senilai Rp450.000)', qty: 50 },
+  { id: 'bsi',        sponsor: 'BSI',      nama: 'Tumbler + Voucher Indomaret Rp100 ribu', qty: 3 },
+  { id: 'samsung',    sponsor: 'Samsung',  nama: 'Voucher Belanja up to Rp450 ribu (min. pembelian Rp5 juta)', qty: 5 },
+  { id: 'tbi',        sponsor: 'TBI',      nama: 'Voucher Study Rp1 juta', qty: 3 },
+  { id: 'omanair',    sponsor: 'Oman Air', nama: '1 Free Ticket CGK – MCT – CGK', qty: 1, grand: true }
+];
 const DEFAULT_SETTINGS = {
-  title: 'Undian Doorprize', subtitle: 'Acara Tahunan', prize: '',
+  title: 'Undian Doorprize', subtitle: 'Acara Tahunan',
+  prizes: DEFAULT_PRIZES, currentPrize: 'aerohajj', batch: 5, batchTyped: false,
   speed: 20, stopMode: 'auto', duration: 5, slow: 2,
   removeWinner: true, sound: true, confetti: true,
   accent: '#facc15',
   bgType: 'gradient', bgGradient: 0, bgColor: '#0f172a', bgFit: 'cover', overlay: 30
 };
-const state = { participants: [], winners: [], settings: { ...DEFAULT_SETTINGS } };
+const state = { participants: [], winners: [], settings: structuredClone(DEFAULT_SETTINGS) };
 
 function load() {
   try {
@@ -361,7 +424,8 @@ function load() {
     if (raw) {
       state.participants = Array.isArray(raw.participants) ? raw.participants : [];
       state.winners = Array.isArray(raw.winners) ? raw.winners : [];
-      state.settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
+      state.settings = { ...structuredClone(DEFAULT_SETTINGS), ...(raw.settings || {}) };
+      delete state.settings.prize;   // free-text prize field from the previous version
     }
   } catch (e) { console.warn(e); }
 }
@@ -382,6 +446,20 @@ function randInt(n) {                      // unbiased crypto random in [0, n)
   do { crypto.getRandomValues(a); } while (a[0] >= max);
   return a[0] % n;
 }
+/* ---------- prizes ---------- */
+const prizes = () => S().prizes;
+const prizeById = id => prizes().find(p => p.id === id);
+const currentPrize = () => prizeById(S().currentPrize) || null;
+const usedOf = p => state.winners.filter(w => w.prizeId === p.id).length;
+const remainingOf = p => Math.max(0, (p.qty | 0) - usedOf(p));
+const prizeLabel = p => p ? [p.sponsor, p.nama].filter(s => s && s.trim()).join(' – ') : '';
+// winners per round defaults to whatever is left of the selected prize
+function syncBatch() {
+  const p = currentPrize();
+  S().batch = p ? Math.min(100, Math.max(1, remainingOf(p))) : 1;
+  S().batchTyped = false;
+}
+
 function pool() {
   if (!S().removeWinner) return state.participants;
   const won = new Set(state.winners.map(keyOf));
@@ -420,35 +498,115 @@ function fanfare() {
 
 /* ================= display ================= */
 const card = $('#card'), dName = $('#dName'), dNopeg = $('#dNopeg'), btnDraw = $('#btnDraw');
+const grid = $('#grid'), stage = $('.stage');
 function show(p) {
   dName.textContent = p.nama || '(tanpa nama)';
   dName.classList.toggle('long', (p.nama || '').length > 22);
   dNopeg.textContent = p.nopeg || '—';
+}
+function showCell(cell, p) {
+  cell.firstChild.textContent = p.nama || '(tanpa nama)';
+  cell.lastChild.textContent = p.nopeg || '—';
 }
 function renderCounts() {
   const total = state.participants.length, pl = pool().length, won = state.winners.length;
   $('#poolCount').textContent = pl; $('#totalCount').textContent = total;
   $('#sTotal').textContent = total; $('#sPool').textContent = pl; $('#sWon').textContent = won;
   $('#winBadge').textContent = won;
+  $('#hTotal').textContent = prizes().reduce((s, p) => s + (p.qty | 0), 0);
+  $('#hSisa').textContent = prizes().reduce((s, p) => s + remainingOf(p), 0);
+  renderPrizeSelect();
 }
 function renderText() {
   $('#dTitle').textContent = S().title;
   $('#dSubtitle').textContent = S().subtitle;
-  const pz = $('#dPrize'); pz.textContent = S().prize; pz.classList.toggle('show', !!S().prize.trim());
+  const pz = $('#dPrize'), p = currentPrize();
+  pz.replaceChildren();
+  if (p) {
+    if (p.grand) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'GRAND PRIZE'; pz.append(t); }
+    if (p.sponsor) { const b = document.createElement('b'); b.textContent = p.sponsor; pz.append(b); }
+    if (p.nama) { const s = document.createElement('span'); s.textContent = p.nama; pz.append(s); }
+  }
+  pz.classList.toggle('show', !!p);
+  pz.classList.toggle('grand', !!(p && p.grand));
   document.documentElement.style.setProperty('--accent', S().accent);
+}
+function renderPrizeSelect() {
+  const sel = $('#selPrize');
+  sel.replaceChildren(new Option('(tanpa hadiah)', ''));
+  prizes().forEach(p => {
+    const left = remainingOf(p);
+    const o = new Option(`${p.grand ? '★ ' : ''}${prizeLabel(p) || '(hadiah tanpa nama)'}  —  sisa ${left}/${p.qty | 0}`, p.id);
+    if (!left) o.text += ' (HABIS)';
+    sel.add(o);
+  });
+  sel.value = currentPrize() ? S().currentPrize : '';
+  const inB = $('#inBatch');
+  inB.value = S().batch;
+}
+
+/* lay out n winner cells so the text is as large as possible */
+function setupCard(n) {
+  const multi = n > 1;
+  card.classList.toggle('multi', multi);
+  stage.classList.toggle('compact', multi);
+  stage.classList.toggle('dense', n > 20);
+  grid.replaceChildren();
+  if (!multi) return [];
+  const cells = [];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('div'); c.className = 'cell';
+    const a = document.createElement('div'); a.className = 'gname';
+    const b = document.createElement('div'); b.className = 'gnopeg';
+    c.append(a, b); grid.append(c); cells.push(c);
+  }
+  // measure the room left for the grid, then pick the column count that gives the largest text
+  const W = Math.min(1500, innerWidth * .96) - 44;
+  grid.style.setProperty('--cols', 10);
+  grid.style.setProperty('--gfs', '10px');
+  const H = innerHeight - (stageContentHeight() - grid.offsetHeight);
+  let best = { fs: 0, cols: 1 };
+  for (let c = 1; c <= Math.min(n, 10); c++) {
+    const r = Math.ceil(n / c);
+    // a cell is about 4.1em tall (two name lines + nopeg) and should be about 9em wide
+    const fs = Math.min(56, ((H - (r - 1) * 10) / r - 4) / 4.15, (W - (c - 1) * 10) / c / 9);
+    if (fs > best.fs) best = { fs, cols: c };
+  }
+  grid.style.setProperty('--cols', best.cols);
+  // cells have a fixed height, so shrink until the whole stage fits the screen
+  let fs = Math.max(10, best.fs);
+  for (let k = 0; k < 8; k++) {
+    grid.style.setProperty('--gfs', fs.toFixed(1) + 'px');
+    const excess = stageContentHeight() - innerHeight;
+    if (excess <= 0 || fs <= 10) break;
+    const gh = grid.offsetHeight;
+    fs = Math.max(10, fs * Math.max(.5, (gh - excess) / gh) * .97);
+  }
+  return cells;
+}
+function stageContentHeight() {
+  const cs = getComputedStyle(stage), gap = parseFloat(cs.rowGap) || 0;
+  const kids = [...stage.children].filter(el => el.offsetHeight > 0);
+  return kids.reduce((h, el) => h + el.offsetHeight, 0) + gap * (kids.length - 1)
+    + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
 }
 
 /* ================= draw engine ================= */
 let phase = 'idle';        // idle | spinning | stopping
-let loopT = null, autoT = null, current = null, drawPool = [];
+let loopT = null, autoT = null, current = null, drawPool = [], drawN = 1, cells = [], drawPrize = null;
 
 function nextRandom() {
   if (drawPool.length === 1) return drawPool[0];
   let p; do { p = drawPool[randInt(drawPool.length)]; } while (p === current);
   return p;
 }
+function spinOnce() {
+  if (drawN === 1) { current = nextRandom(); show(current); }
+  else cells.forEach(c => showCell(c, drawPool[randInt(drawPool.length)]));
+  tick();
+}
 function spinStep() {
-  current = nextRandom(); show(current); tick();
+  spinOnce();
   loopT = setTimeout(spinStep, 1000 / S().speed);
 }
 function startDraw() {
@@ -459,18 +617,45 @@ function startDraw() {
     if (!state.participants.length) openDrawer('settings');
     return;
   }
+  drawPrize = currentPrize();
+  const asked = Math.max(1, S().batch | 0);
+  let n = Math.min(asked, drawPool.length);
+  let note = n < asked ? `Peserta tersisa hanya ${drawPool.length}, jadi yang diundi ${n} orang.` : '';
+  if (drawPrize) {
+    const left = remainingOf(drawPrize);
+    if (S().batchTyped && n > left) {
+      // the operator typed more winners than the stock: honour that number and raise the prize quantity
+      drawPrize.qty = usedOf(drawPrize) + n;
+      note += `${note ? ' ' : ''}Jumlah hadiah ${drawPrize.sponsor || drawPrize.nama} dinaikkan menjadi ${drawPrize.qty} agar ${n} pemenang bisa diundi.`;
+    } else if (!left) { toast(`Hadiah "${prizeLabel(drawPrize)}" sudah habis. Pilih hadiah lain di pojok kiri atas.`); return; }
+    else n = Math.min(n, left);
+  }
+  S().batchTyped = false;
+  save(); renderCounts();
+  if (note) toast(note);
+  drawN = n;
+  cells = setupCard(n);
   phase = 'spinning';
   card.classList.remove('win'); card.classList.add('spinning');
   btnDraw.textContent = 'STOP'; btnDraw.classList.add('stop');
   spinStep();
   if (S().stopMode === 'auto') autoT = setTimeout(stopDraw, S().duration * 1000);
 }
+function pickWinners(n) {             // n distinct participants (partial Fisher–Yates)
+  const idx = drawPool.map((_, i) => i), out = [];
+  for (let k = 0; k < n; k++) {
+    const j = k + randInt(idx.length - k);
+    [idx[k], idx[j]] = [idx[j], idx[k]];
+    out.push(drawPool[idx[k]]);
+  }
+  return out;
+}
 function stopDraw() {
   if (phase !== 'spinning') return;
   phase = 'stopping';
   clearTimeout(loopT); clearTimeout(autoT);
   btnDraw.disabled = true; btnDraw.textContent = '...';
-  const winner = drawPool[randInt(drawPool.length)];
+  const winners = pickWinners(drawN);
 
   // deceleration: delays grow geometrically until the total reaches S().slow seconds
   const delays = [];
@@ -481,21 +666,31 @@ function stopDraw() {
   }
   let i = 0;
   const step = () => {
-    if (i < delays.length) {
-      current = nextRandom(); show(current); tick();
-      loopT = setTimeout(step, delays[i++]);
-    } else finish(winner);
+    if (i < delays.length) { spinOnce(); loopT = setTimeout(step, delays[i++]); }
+    else finish(winners);
   };
   step();
 }
-function finish(winner) {
-  show(winner); current = winner;
+function finish(winners) {
+  if (drawN === 1) { show(winners[0]); current = winners[0]; }
+  else winners.forEach((w, i) => showCell(cells[i], w));
   card.classList.remove('spinning'); void card.offsetWidth; card.classList.add('win');
-  state.winners.push({ nama: winner.nama, nopeg: winner.nopeg, hadiah: S().prize, waktu: new Date().toISOString() });
-  save(); renderCounts(); renderWinners();
+  const now = new Date().toISOString();
+  winners.forEach(w => state.winners.push({
+    nama: w.nama, nopeg: w.nopeg,
+    prizeId: drawPrize ? drawPrize.id : '', hadiah: prizeLabel(drawPrize), waktu: now
+  }));
+  // keep the input equal to what the next round will really draw
+  if (drawPrize && remainingOf(drawPrize) && S().batch > remainingOf(drawPrize)) S().batch = remainingOf(drawPrize);
+  save(); renderCounts(); renderWinners(); renderPrizeEditor();
   fanfare(); if (S().confetti) confetti();
   phase = 'idle';
   btnDraw.disabled = false; btnDraw.classList.remove('stop'); btnDraw.textContent = 'UNDI LAGI';
+  if (drawPrize && !remainingOf(drawPrize)) setTimeout(() => toast(`Stok "${prizeLabel(drawPrize)}" sudah habis. Pilih hadiah berikutnya.`), 1500);
+}
+function resetCard(text = 'Siap mengundi', sub = '—') {
+  setupCard(1); card.classList.remove('win');
+  dName.textContent = text; dName.classList.remove('long'); dNopeg.textContent = sub;
 }
 function toggleDraw() { phase === 'idle' ? startDraw() : stopDraw(); }
 btnDraw.addEventListener('click', toggleDraw);
@@ -651,7 +846,7 @@ $('#btnApply').onclick = () => {
   $('#mapper').hidden = true;
   const dup = rows.length - uniq.length;
   toast(`${uniq.length} peserta dimuat dari ${fileName}` + (dup ? ` (${dup} duplikat dilewati)` : ''));
-  if (phase === 'idle' && !card.classList.contains('win')) { dName.textContent = 'Siap mengundi'; dNopeg.textContent = `${uniq.length} peserta`; }
+  if (phase === 'idle' && !card.classList.contains('win')) resetCard('Siap mengundi', `${uniq.length} peserta`);
 };
 $('#btnTemplate').onclick = () => {
   if (typeof XLSX === 'undefined') return toast('Library Excel tidak ditemukan.');
@@ -688,7 +883,7 @@ function renderWinners() {
     x.title = 'Batalkan kemenangan (mis. pemenang tidak hadir). Peserta kembali ikut undian.';
     x.onclick = () => {
       if (!confirm(`Batalkan kemenangan ${w.nama}?`)) return;
-      state.winners.splice(i, 1); save(); renderWinners(); renderCounts();
+      state.winners.splice(i, 1); if (w.prizeId && w.prizeId === S().currentPrize) syncBatch(); save(); renderWinners(); renderCounts(); renderPrizeEditor();
     };
     li.append(no, info, x); ul.append(li);
   });
@@ -701,14 +896,81 @@ $('#btnExport').onclick = () => {
   const ws = XLSX.utils.aoa_to_sheet(rows);
   ws['!cols'] = [{ wch: 5 }, { wch: 32 }, { wch: 14 }, { wch: 24 }, { wch: 22 }];
   const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, ws, 'Pemenang');
+  const rekap = [['Sponsor', 'Hadiah', 'Jumlah', 'Sudah diundi', 'Sisa']];
+  prizes().forEach(p => rekap.push([p.sponsor || '', (p.grand ? '[GRAND PRIZE] ' : '') + (p.nama || ''), p.qty | 0, usedOf(p), remainingOf(p)]));
+  const ws2 = XLSX.utils.aoa_to_sheet(rekap);
+  ws2['!cols'] = [{ wch: 14 }, { wch: 56 }, { wch: 8 }, { wch: 13 }, { wch: 6 }];
+  XLSX.utils.book_append_sheet(book, ws2, 'Rekap Hadiah');
   XLSX.writeFile(book, `pemenang_${new Date().toISOString().slice(0, 10)}.xlsx`);
 };
 $('#btnResetWin').onclick = () => {
   if (!state.winners.length || phase !== 'idle') return;
   if (!confirm(`Hapus semua ${state.winners.length} pemenang? Semua peserta akan kembali ikut undian.`)) return;
-  state.winners = []; save(); renderWinners(); renderCounts();
-  card.classList.remove('win'); dName.textContent = 'Siap mengundi'; dNopeg.textContent = '—'; btnDraw.textContent = 'MULAI';
+  state.winners = []; syncBatch(); save(); renderWinners(); renderCounts();
+  renderPrizeEditor(); resetCard(); btnDraw.textContent = 'MULAI';
 };
+
+/* ================= prize editor & operator controls ================= */
+function renderPrizeEditor() {
+  const wrap = $('#prizeList');
+  wrap.replaceChildren();
+  prizes().forEach((p, i) => {
+    const box = document.createElement('div');
+    box.className = 'box prize-row' + (remainingOf(p) ? '' : ' used-up');
+    box.innerHTML =
+      '<div class="row"><input type="text" data-k="sponsor" placeholder="Sponsor">' +
+      '<input type="number" data-k="qty" min="1" step="1" title="Jumlah" style="flex:0 0 76px">' +
+      '<button class="btn danger" data-del title="Hapus hadiah" style="flex:0 0 auto">✕</button></div>' +
+      '<input type="text" data-k="nama" placeholder="Nama hadiah" style="margin-top:8px">' +
+      '<div class="row" style="margin-top:10px;justify-content:space-between">' +
+      '<label class="check" style="margin:0;flex:0 0 auto"><input type="checkbox" data-k="grand"> Grand Prize</label>' +
+      '<span class="hint" style="margin:0;text-align:right" data-used></span></div>';
+    $('[data-k=sponsor]', box).value = p.sponsor || '';
+    $('[data-k=nama]', box).value = p.nama || '';
+    $('[data-k=qty]', box).value = p.qty | 0;
+    $('[data-k=grand]', box).checked = !!p.grand;
+    const used = $('[data-used]', box);
+    const upd = () => { used.textContent = `Terundi ${usedOf(p)} · sisa ${remainingOf(p)}`; box.classList.toggle('used-up', !remainingOf(p)); };
+    upd();
+    $$('[data-k]', box).forEach(el => el.addEventListener('input', () => {
+      const k = el.dataset.k;
+      p[k] = k === 'qty' ? Math.max(0, parseInt(el.value, 10) || 0) : k === 'grand' ? el.checked : el.value;
+      if (k === 'qty' && p === currentPrize()) syncBatch();
+      save(); upd(); renderCounts(); renderText();
+    }));
+    $('[data-del]', box).onclick = () => {
+      const u = usedOf(p);
+      if (!confirm(`Hapus hadiah "${prizeLabel(p) || 'tanpa nama'}"?` + (u ? `\n${u} pemenang tetap ada di daftar pemenang.` : ''))) return;
+      prizes().splice(i, 1); save(); renderPrizeEditor(); renderCounts(); renderText();
+    };
+    wrap.append(box);
+  });
+}
+$('#btnAddPrize').onclick = () => {
+  const p = { id: 'p' + Date.now().toString(36), sponsor: '', nama: '', qty: 1 };
+  prizes().push(p); save(); renderPrizeEditor(); renderCounts();
+  const last = $('#prizeList').lastElementChild; $('[data-k=sponsor]', last).focus();
+};
+$('#btnDefaultPrize').onclick = () => {
+  if (!confirm('Ganti daftar hadiah dengan daftar Doorprize Jumat? Perubahan manual pada daftar hadiah akan hilang. Data pemenang tidak terhapus.')) return;
+  S().prizes = structuredClone(DEFAULT_PRIZES);
+  if (!currentPrize()) S().currentPrize = S().prizes[0].id;
+  syncBatch(); save(); renderPrizeEditor(); renderCounts(); renderText();
+};
+$('#selPrize').onchange = e => {
+  S().currentPrize = e.target.value; syncBatch(); save(); renderCounts(); renderText();
+  if (phase === 'idle' && card.classList.contains('win')) { resetCard(); btnDraw.textContent = 'MULAI'; }
+  e.target.blur();
+};
+$('#inBatch').oninput = e => {         // save while typing
+  const v = parseInt(e.target.value, 10);
+  if (v >= 1) { S().batch = Math.min(100, v); S().batchTyped = true; save(); }
+};
+$('#inBatch').onchange = e => {
+  S().batch = Math.min(100, Math.max(1, parseInt(e.target.value, 10) || 1));
+  e.target.value = S().batch; S().batchTyped = true; save();
+};
+$('#inBatch').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 
 /* ================= background (image kept in IndexedDB) ================= */
 const idb = {
@@ -811,7 +1073,7 @@ function init() {
   bindRange('optDuration', 'duration', 'outDuration', v => `${v} detik`);
   bindRange('optSlow', 'slow', 'outSlow', v => v ? `${v} detik` : 'Mati');
   bindRange('optOverlay', 'overlay', 'outOverlay', v => `${v}%`, applyBg);
-  bindText('optTitle', 'title'); bindText('optSubtitle', 'subtitle'); bindText('optPrize', 'prize');
+  bindText('optTitle', 'title'); bindText('optSubtitle', 'subtitle');
   bindCheck('optRemove', 'removeWinner', renderCounts);
   bindCheck('optSound', 'sound'); bindCheck('optConfetti', 'confetti');
   const acc = $('#optAccent'); acc.value = S().accent;
@@ -819,7 +1081,7 @@ function init() {
   const bc = $('#optBgColor'); bc.value = S().bgColor;
   bc.oninput = () => { S().bgColor = bc.value; save(); applyBg(); };
 
-  syncSeg(); renderText(); renderCounts(); renderWinners(); applyBg();
+  syncSeg(); renderText(); renderCounts(); renderWinners(); renderPrizeEditor(); applyBg();
   loadBgImage().then(applyBg);
   if (state.participants.length) dNopeg.textContent = `${state.participants.length} peserta`;
 }
