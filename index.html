@@ -116,6 +116,12 @@
   .card .name.long{font-size:clamp(28px,4.4vw,72px)}
   .card .nopeg{font-size:clamp(18px,2.6vw,40px);font-weight:600;color:var(--ink-soft);font-variant-numeric:tabular-nums;letter-spacing:.08em}
   .card .nopeg::before{content:"NOPEG  ";font-size:.55em;letter-spacing:.25em;opacity:.7;white-space:pre}
+  .card .trx{display:none;font-size:clamp(15px,1.7vw,24px);font-weight:700;color:#111;background:var(--accent);border-radius:999px;padding:3px 18px}
+  .card .trx.show{display:block}
+  .card.multi .trx{display:none}
+  .section-sep{border:0;border-top:1px solid var(--line);margin:4px 0 18px}
+  table.preview tr.in-range td{background:rgba(250,204,21,.14);color:#fff;font-weight:700}
+  details summary{cursor:pointer;font-size:13px;font-weight:600;color:#c6cad6;margin-bottom:8px}
   .card.spinning .name,.card.spinning .nopeg{filter:blur(.4px)}
   .card.win{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent),0 0 90px color-mix(in srgb,var(--accent) 55%,transparent),0 30px 80px rgba(0,0,0,.45);animation:pop .55s cubic-bezier(.2,1.6,.4,1)}
   .card.win .label{opacity:1}
@@ -156,6 +162,7 @@
   input[type=color]{width:46px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);padding:2px;cursor:pointer}
   .row{display:flex;gap:10px;align-items:center}
   .row > *{flex:1}
+  .row > input.text-color{flex:0 0 52px;width:52px;height:44px}
   .range-head{display:flex;justify-content:space-between;align-items:baseline}
   .range-head output{font-weight:700;color:var(--accent);font-size:14px}
   .check{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;margin-bottom:12px}
@@ -246,6 +253,7 @@
     <div class="label">Selamat kepada</div>
     <div class="name" id="dName">Siap mengundi</div>
     <div class="nopeg" id="dNopeg">—</div>
+    <div class="trx" id="dTrx"></div>
     <div class="grid" id="grid"></div>
   </div>
   <button class="draw" id="btnDraw">MULAI</button>
@@ -274,7 +282,7 @@
         <div class="stat" style="margin:0"><span>Tersisa di undian</span><b id="sPool">0</b></div>
       </div>
 
-      <div class="field">
+      <div class="field" id="fieldMain">
         <span class="field-title">Import dari Excel</span>
         <label class="drop" id="drop">
           <strong>Klik atau tarik file ke sini</strong>
@@ -298,6 +306,7 @@
           <div><label for="mapNama" class="field-title">Kolom Nama</label><select id="mapNama"></select></div>
           <div><label for="mapNopeg" class="field-title">Kolom Nopeg</label><select id="mapNopeg"></select></div>
         </div>
+        <div class="field" id="mapTrxField" hidden><label for="mapTrx">Kolom Jumlah Transaksi</label><select id="mapTrx"></select></div>
         <div style="overflow:auto;margin-bottom:12px"><table class="preview" id="mapPreview"></table></div>
         <button class="btn primary block" id="btnApply">Gunakan data ini</button>
       </div>
@@ -305,6 +314,43 @@
       <div class="field">
         <label class="check"><input type="checkbox" id="optRemove"> <span>Pemenang tidak ikut diundi lagi<div class="hint" style="margin:2px 0 0">Satu orang hanya bisa menang sekali.</div></span></label>
       </div>
+
+      <hr class="section-sep">
+      <div class="field" id="fieldGrand">
+        <span class="field-title">Data khusus Grand Prize (jumlah transaksi)</span>
+        <div class="box" style="margin-bottom:10px">
+          <div class="stat"><span>Peserta Grand Prize</span><b id="gTotal">0</b></div>
+          <div class="stat" style="margin:0"><span>Masih memenuhi syarat</span><b id="gLeft">0</b></div>
+        </div>
+        <label class="drop" id="dropGrand">
+          <strong>Import Excel Grand Prize</strong>
+          <span>Berisi kolom Nama, Nopeg, dan Jumlah Transaksi.</span>
+          <input type="file" id="fileGrand" accept=".xlsx,.xls,.csv" hidden>
+        </label>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn" id="btnTemplateGrand">Unduh template Grand Prize</button>
+          <button class="btn danger" id="btnClearGrand">Hapus data Grand Prize</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-title">Cara menentukan pemenang Grand Prize</span>
+        <div class="seg" id="segGrand">
+          <button data-v="top">Transaksi terbanyak</button>
+          <button data-v="random">Acak</button>
+        </div>
+        <div id="grandTopField" style="margin-top:12px">
+          <label for="optGrandTop" class="field-title">Jumlah peserta teratas yang masuk range</label>
+          <input type="number" id="optGrandTop" min="1" step="1">
+        </div>
+        <div class="hint" id="grandHint"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="optGrandExclude"> Pemenang doorprize tidak ikut Grand Prize</label>
+      <label class="check"><input type="checkbox" id="optGrandShow"> Tampilkan jumlah transaksi pemenang di layar</label>
+      <details>
+        <summary>Lihat peringkat teratas (jangan dibuka saat layar tampil ke peserta)</summary>
+        <div style="overflow:auto"><table class="preview" id="grandRank"></table></div>
+      </details>
     </section>
 
     <!-- Hadiah -->
@@ -367,8 +413,16 @@
 
     <!-- Tampilan -->
     <section class="pane" data-pane="tampilan">
-      <div class="field"><label for="optTitle">Judul acara</label><input type="text" id="optTitle"></div>
-      <div class="field"><label for="optSubtitle">Teks kecil di atas judul</label><input type="text" id="optSubtitle"></div>
+      <div class="field">
+        <label for="optTitle">Judul acara</label>
+        <div class="row"><input type="text" id="optTitle"><input type="color" class="text-color" id="optTitleColor" title="Warna judul" aria-label="Warna judul"></div>
+      </div>
+      <div class="field">
+        <label for="optSubtitle">Teks kecil di atas judul</label>
+        <div class="row"><input type="text" id="optSubtitle"><input type="color" class="text-color" id="optSubtitleColor" title="Warna teks kecil" aria-label="Warna teks kecil"></div>
+        <div class="hint">Klik kotak warna di sebelah kanan untuk mengganti warna tulisan.</div>
+        <button type="button" class="btn" id="btnResetTextColor" style="margin-top:10px">Kembalikan warna tulisan awal</button>
+      </div>
       <div class="field">
         <span class="field-title">Warna aksen</span>
         <div class="row" style="justify-content:flex-start">
@@ -490,12 +544,15 @@ const DEFAULT_PRIZES = [
 const DEFAULT_SETTINGS = {
   title: 'Undian Doorprize', subtitle: 'Acara Tahunan',
   prizes: DEFAULT_PRIZES, currentPrize: 'aerohajj', batch: 5, batchTyped: false, barHidden: false, helpSeen: false, prizeRev: 2,
+  titleColor: '', subtitleColor: '',
   speed: 20, stopMode: 'auto', duration: 5, slow: 2,
   removeWinner: true, sound: true, confetti: true,
+  grandMode: 'top', grandTop: 1, grandExcludeWinners: true, grandShowTrx: true,
   accent: '#facc15',
   bgType: 'gradient', bgGradient: 0, bgColor: '#0f172a', bgFit: 'cover', overlay: 30
 };
-const state = { participants: [], winners: [], settings: structuredClone(DEFAULT_SETTINGS) };
+// grand: separate Grand Prize list with transaction counts; gugur: cancelled top-ranked people
+const state = { participants: [], winners: [], grand: [], gugur: [], settings: structuredClone(DEFAULT_SETTINGS) };
 
 function load() {
   try {
@@ -503,6 +560,8 @@ function load() {
     if (raw) {
       state.participants = Array.isArray(raw.participants) ? raw.participants : [];
       state.winners = Array.isArray(raw.winners) ? raw.winners : [];
+      state.grand = Array.isArray(raw.grand) ? raw.grand : [];
+      state.gugur = Array.isArray(raw.gugur) ? raw.gugur : [];
       state.settings = { ...structuredClone(DEFAULT_SETTINGS), ...(raw.settings || {}) };
       delete state.settings.prize;   // free-text prize field from the previous version
       // Inhealth arrived after some prize lists were already saved: add it once, so later deletions stick
@@ -549,11 +608,22 @@ function syncBatch() {
   S().batchTyped = false;
 }
 
+// identifies a person across the two Excel lists: nopeg first, name as fallback
+const personKey = p => String(p.nopeg || '').trim().toLowerCase() || 'nama:' + String(p.nama || '').trim().toLowerCase();
+const fmtNum = n => Number(n).toLocaleString('id-ID');
 function pool() {
   if (!S().removeWinner) return state.participants;
   const won = new Set(state.winners.map(keyOf));
-  return state.participants.filter(p => !won.has(keyOf(p)));
+  const wonGrand = new Set(state.winners.filter(w => w.grandList).map(personKey));
+  return state.participants.filter(p => !won.has(keyOf(p)) && !wonGrand.has(personKey(p)));
 }
+function grandPool() {
+  const out = new Set(state.gugur);
+  state.winners.forEach(w => { if (w.grandList || S().grandExcludeWinners) out.add(personKey(w)); });
+  return state.grand.filter(p => !out.has(personKey(p)));
+}
+// Grand Prize uses its own list, except in random mode when nothing was imported
+const usesGrandList = p => !!(p && p.grand && (S().grandMode === 'top' || state.grand.length));
 let toastT;
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
@@ -597,9 +667,17 @@ function showCell(cell, p) {
   cell.firstChild.textContent = p.nama || '(tanpa nama)';
   cell.lastChild.textContent = p.nopeg || '—';
 }
+function topRange(list, size) {
+  const sorted = [...list].sort((a, b) => b.transaksi - a.transaksi);
+  if (sorted.length <= size) return sorted;
+  const cut = sorted[size - 1].transaksi;
+  return sorted.filter(p => p.transaksi >= cut);
+}
 function renderCounts() {
   const total = state.participants.length, pl = pool().length, won = state.winners.length;
-  $('#poolCount').textContent = pl; $('#totalCount').textContent = total;
+  const g = usesGrandList(currentPrize());
+  $('#poolCount').textContent = g ? grandPool().length : pl;
+  $('#totalCount').textContent = g ? state.grand.length : total;
   $('#sTotal').textContent = total; $('#sPool').textContent = pl; $('#sWon').textContent = won;
   $('#winBadge').textContent = won;
   const totalQty = prizes().reduce((s, p) => s + (p.qty | 0), 0);
@@ -607,10 +685,36 @@ function renderCounts() {
   $('#hJenis').textContent = prizes().length; $('#hTotal').textContent = totalQty;
   $('#hTerundi').textContent = totalQty - leftQty; $('#hSisa').textContent = leftQty;
   renderPrizeSelect();
+  renderGrand();
+}
+function renderGrand() {
+  const left = grandPool();
+  $('#gTotal').textContent = state.grand.length; $('#gLeft').textContent = left.length;
+  const top = S().grandMode === 'top', size = Math.max(1, S().grandTop | 0);
+  const range = top ? topRange(left, size) : [];
+  $('#grandTopField').hidden = !top;
+  let hint;
+  if (!top) hint = state.grand.length ? 'Diacak dari data Grand Prize, peluang setiap orang sama.' : 'Data Grand Prize belum diimport, jadi diacak dari peserta utama.';
+  else {
+    hint = size === 1 ? 'Isi 1: peserta dengan transaksi terbanyak otomatis menang. Jika nilainya sama, dipilih acak di antara mereka.'
+      : `Pemenang diacak di antara ${size} peserta dengan transaksi terbanyak, peluangnya sama.`;
+    if (range.length) hint += ` Saat ini masuk range: ${range.length} peserta, minimal ${fmtNum(range[range.length - 1].transaksi)} transaksi` +
+      (range.length > size ? ' (lebih banyak karena ada nilai yang sama di batas range).' : '.');
+  }
+  $('#grandHint').textContent = hint;
+  const t = $('#grandRank');
+  t.innerHTML = '<tr><th>#</th><th>Nama</th><th>Nopeg</th><th>Transaksi</th></tr>';
+  [...left].sort((a, b) => b.transaksi - a.transaksi).slice(0, Math.min(200, Math.max(10, range.length))).forEach((p, i) => {
+    const tr = t.insertRow();
+    if (i < range.length) tr.className = 'in-range';
+    [i + 1, p.nama, p.nopeg || '—', fmtNum(p.transaksi)].forEach(v => tr.insertCell().textContent = v);
+  });
 }
 function renderText() {
   $('#dTitle').textContent = S().title;
   $('#dSubtitle').textContent = S().subtitle;
+  $('#dTitle').style.color = S().titleColor;
+  $('#dSubtitle').style.color = S().subtitleColor;
   const pz = $('#dPrize'), p = currentPrize();
   pz.replaceChildren();
   if (p) {
@@ -643,6 +747,7 @@ function setupCard(n) {
   stage.classList.toggle('compact', multi);
   stage.classList.toggle('dense', n > 20);
   grid.replaceChildren();
+  $('#dTrx').classList.remove('show');
   if (!multi) return [];
   const cells = [];
   for (let i = 0; i < n; i++) {
@@ -685,6 +790,7 @@ function stageContentHeight() {
 /* ================= draw engine ================= */
 let phase = 'idle';        // idle | spinning | stopping
 let loopT = null, autoT = null, current = null, drawPool = [], drawN = 1, cells = [], drawPrize = null;
+let drawGrand = false, drawByTop = false, drawRanged = false, tieNote = '';
 
 function nextRandom() {
   if (drawPool.length === 1) return drawPool[0];
@@ -702,13 +808,21 @@ function spinStep() {
 }
 function startDraw() {
   if (phase !== 'idle') return;
-  drawPool = pool();
+  drawPrize = currentPrize();
+  drawGrand = usesGrandList(drawPrize);
+  drawByTop = drawGrand && S().grandMode === 'top';
+  tieNote = '';
+  drawPool = drawGrand ? grandPool() : pool();
   if (!drawPool.length) {
-    toast(state.participants.length ? 'Semua peserta sudah menang. Reset pemenang untuk mengundi ulang.' : 'Belum ada peserta. Import Excel di Pengaturan → Peserta.');
-    if (!state.participants.length) openDrawer('settings');
+    if (drawGrand) {
+      toast(state.grand.length ? 'Semua peserta Grand Prize sudah menang atau dibatalkan.'
+        : 'Data Grand Prize belum diimport. Import di Pengaturan → Peserta, atau pilih cara Acak.');
+    } else {
+      toast(state.participants.length ? 'Semua peserta sudah menang. Reset pemenang untuk mengundi ulang.' : 'Belum ada peserta. Import Excel di Pengaturan → Peserta.');
+      if (!state.participants.length) openDrawer('settings');
+    }
     return;
   }
-  drawPrize = currentPrize();
   const asked = Math.max(1, S().batch | 0);
   let n = Math.min(asked, drawPool.length);
   let note = n < asked ? `Peserta tersisa hanya ${drawPool.length}, jadi yang diundi ${n} orang.` : '';
@@ -722,6 +836,12 @@ function startDraw() {
     else n = Math.min(n, left);
   }
   S().batchTyped = false;
+  // a range wider than the number of winners: only those in the range spin, and winners are random among them
+  drawRanged = drawByTop && (S().grandTop | 0) > n;
+  if (drawRanged) {
+    drawPool = topRange(drawPool, S().grandTop | 0);
+    if (drawPool.length > S().grandTop) tieNote = `${drawPool.length} peserta masuk range karena ada nilai yang sama di batas range.`;
+  }
   save(); renderCounts();
   if (note) toast(note);
   drawN = n;
@@ -741,12 +861,21 @@ function pickWinners(n) {             // n distinct participants (partial Fisher
   }
   return out;
 }
+// most transactions wins; the full shuffle first makes the order among equal counts random
+function pickTop(n) {
+  const ranked = pickWinners(drawPool.length).sort((a, b) => b.transaksi - a.transaksi);
+  if (ranked.length > n && ranked[n].transaksi === ranked[n - 1].transaksi) {
+    const v = ranked[n - 1].transaksi;
+    tieNote = `${ranked.filter(p => p.transaksi === v).length} peserta sama-sama memiliki ${fmtNum(v)} transaksi, pemenang dipilih acak di antara mereka.`;
+  }
+  return ranked.slice(0, n);
+}
 function stopDraw() {
   if (phase !== 'spinning') return;
   phase = 'stopping';
   clearTimeout(loopT); clearTimeout(autoT);
   btnDraw.disabled = true; btnDraw.textContent = '...';
-  const winners = pickWinners(drawN);
+  const winners = drawByTop && !drawRanged ? pickTop(drawN) : pickWinners(drawN);
 
   // deceleration: delays grow geometrically until the total reaches S().slow seconds
   const delays = [];
@@ -765,11 +894,16 @@ function stopDraw() {
 function finish(winners) {
   if (drawN === 1) { show(winners[0]); current = winners[0]; }
   else winners.forEach((w, i) => showCell(cells[i], w));
+  if (drawGrand && S().grandShowTrx) {
+    if (drawN === 1) { $('#dTrx').textContent = `${fmtNum(winners[0].transaksi)} transaksi`; $('#dTrx').classList.add('show'); }
+    else winners.forEach((w, i) => cells[i].lastChild.textContent = `${w.nopeg || '—'} · ${fmtNum(w.transaksi)} trx`);
+  }
   card.classList.remove('spinning'); void card.offsetWidth; card.classList.add('win');
   const now = new Date().toISOString();
   winners.forEach(w => state.winners.push({
     nama: w.nama, nopeg: w.nopeg,
-    prizeId: drawPrize ? drawPrize.id : '', hadiah: prizeLabel(drawPrize), waktu: now
+    prizeId: drawPrize ? drawPrize.id : '', hadiah: prizeLabel(drawPrize), waktu: now,
+    ...(drawGrand ? { grandList: true, byTop: drawByTop, transaksi: w.transaksi } : {})
   }));
   // keep the input equal to what the next round will really draw
   if (drawPrize && remainingOf(drawPrize) && S().batch > remainingOf(drawPrize)) S().batch = remainingOf(drawPrize);
@@ -777,7 +911,8 @@ function finish(winners) {
   fanfare(); if (S().confetti) confetti();
   phase = 'idle';
   btnDraw.disabled = false; btnDraw.classList.remove('stop'); btnDraw.textContent = 'UNDI LAGI';
-  if (drawPrize && !remainingOf(drawPrize)) setTimeout(() => toast(`Stok "${prizeLabel(drawPrize)}" sudah habis. Pilih hadiah berikutnya${S().barHidden ? ' (tekan H)' : ''}.`), 1500);
+  const after = [tieNote, drawPrize && !remainingOf(drawPrize) ? `Stok "${prizeLabel(drawPrize)}" sudah habis. Pilih hadiah berikutnya${S().barHidden ? ' (tekan H)' : ''}.` : ''].filter(Boolean).join(' ');
+  if (after) setTimeout(() => toast(after), 1500);
 }
 function resetCard(text = 'Siap mengundi', sub = '—') {
   setupCard(1); card.classList.remove('win');
@@ -858,31 +993,39 @@ document.addEventListener('keydown', e => {
 btnDraw.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') e.preventDefault(); });
 
 /* ================= Excel import ================= */
-let wb = null, aoa = [], fileName = '';
+let wb = null, aoa = [], aoaRaw = [], fileName = '', mapTarget = 'main';
 const fileInput = $('#fileInput'), drop = $('#drop');
-fileInput.onchange = e => { if (e.target.files[0]) readFile(e.target.files[0]); fileInput.value = ''; };
-['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+function bindDrop(zone, input, target) {
+  input.onchange = () => { if (input.files[0]) readFile(input.files[0], target); input.value = ''; };
+  ['dragenter', 'dragover'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove('over'); }));
+  zone.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) readFile(f, target); });
+}
+bindDrop(drop, fileInput, 'main');
+bindDrop($('#dropGrand'), $('#fileGrand'), 'grand');
 
-async function readFile(f) {
+async function readFile(f, target) {
   if (typeof XLSX === 'undefined') { toast('Library Excel (lib/xlsx.full.min.js) tidak ditemukan.'); return; }
   try {
     wb = XLSX.read(await f.arrayBuffer());
-    fileName = f.name;
+    fileName = f.name; mapTarget = target;
+    $(target === 'grand' ? '#fieldGrand' : '#fieldMain').after($('#mapper'));
+    $('#mapTrxField').hidden = target !== 'grand';
     const sel = $('#mapSheet');
     sel.innerHTML = '';
     wb.SheetNames.forEach(n => sel.add(new Option(n, n)));
     $('#sheetField').hidden = wb.SheetNames.length < 2;
     loadSheet(wb.SheetNames[0]);
     $('#mapper').hidden = false;
-    $('#mapFile').textContent = 'File: ' + f.name;
+    $('#mapFile').textContent = (target === 'grand' ? 'File Grand Prize: ' : 'File: ') + f.name;
+    $('#mapper').scrollIntoView({ block: 'nearest' });
   } catch (err) {
     console.error(err); toast('File tidak bisa dibaca: ' + err.message);
   }
 }
 function loadSheet(name) {
   aoa = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', raw: false, blankrows: false });
+  aoaRaw = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', raw: true, blankrows: false });
   buildColumnSelects(true);
 }
 function colLetter(i) { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
@@ -891,9 +1034,10 @@ function buildColumnSelects(autodetect) {
   const width = aoa.reduce((m, r) => Math.max(m, r.length), 0);
   const head = aoa[0] || [];
   const labels = Array.from({ length: width }, (_, i) => hasHeader && String(head[i] || '').trim() ? `${colLetter(i)} – ${head[i]}` : `Kolom ${colLetter(i)}`);
-  const sn = $('#mapNama'), sp = $('#mapNopeg');
-  const prevN = sn.value, prevP = sp.value;
-  sn.innerHTML = ''; sp.innerHTML = '';
+  const sn = $('#mapNama'), sp = $('#mapNopeg'), st = $('#mapTrx');
+  const prevN = sn.value, prevP = sp.value, prevT = st.value;
+  sn.innerHTML = ''; sp.innerHTML = ''; st.innerHTML = '';
+  labels.forEach((l, i) => st.add(new Option(l, i)));
   sp.add(new Option('(tidak ada)', '-1'));
   labels.forEach((l, i) => { sn.add(new Option(l, i)); sp.add(new Option(l, i)); });
   if (autodetect) {
@@ -904,8 +1048,13 @@ function buildColumnSelects(autodetect) {
     if (ni < 0) ni = 0;
     if (pi < 0) pi = width > 1 ? (ni === 0 ? 1 : 0) : -1;
     if (pi === ni) pi = -1;
-    sn.value = ni; sp.value = pi;
-  } else { sn.value = prevN || 0; sp.value = prevP || -1; }
+    let ti = h.findIndex(x => /(jumlah|total|jml).*(transaksi|trx)/.test(x));
+    if (ti < 0) ti = h.findIndex((x, i) => i !== ni && i !== pi && /transaksi|trx/.test(x));
+    if (ti < 0) ti = h.findIndex((x, i) => i !== ni && i !== pi && /pembelian|belanja|jumlah|jml|total/.test(x));
+    if (ti < 0) ti = width - 1;
+    if (mapTarget === 'grand' && ti === pi) pi = -1;
+    sn.value = ni; sp.value = pi; st.value = ti;
+  } else { sn.value = prevN || 0; sp.value = prevP || -1; st.value = prevT || 0; }
   renderPreview();
 }
 function mappedRows() {
@@ -915,24 +1064,64 @@ function mappedRows() {
     .map(r => ({ nama: String(r[ni] ?? '').trim(), nopeg: pi >= 0 ? String(r[pi] ?? '').trim() : '' }))
     .filter(p => p.nama);
 }
+// accepts 25, "1.500", "1,500", "Rp 2.000.000", "12 transaksi"; returns null for anything else
+function parseCount(v) {
+  if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : null;
+  const t = String(v).replace(/rp|idr|transaksi|trx|kali|x|\s/gi, '').replace(/[.,]-$/, '');
+  if (/^\d{1,3}([.,]\d{3})+([.,]\d{1,2})?$/.test(t)) {
+    const dec = t.match(/[.,](\d{1,2})$/);
+    const int = (dec ? t.slice(0, -dec[0].length) : t).replace(/[.,]/g, '');
+    return Number(int + (dec ? '.' + dec[1] : ''));
+  }
+  return /^\d+([.,]\d+)?$/.test(t) ? Number(t.replace(',', '.')) : null;
+}
+// one entry per person; several rows of the same person are added together
+function grandRows() {
+  const ni = +$('#mapNama').value, pi = +$('#mapNopeg').value, ti = +$('#mapTrx').value;
+  const skipHead = $('#mapHeader').checked ? 1 : 0;
+  const byKey = new Map(); let skipped = 0, merged = 0;
+  aoa.slice(skipHead).forEach((r, i) => {
+    const nama = String(r[ni] ?? '').trim(), nopeg = pi >= 0 ? String(r[pi] ?? '').trim() : '';
+    if (!nama) return;
+    const trx = parseCount((aoaRaw[i + skipHead] || [])[ti] ?? '');
+    if (trx === null) { skipped++; return; }
+    const k = personKey({ nama, nopeg }), old = byKey.get(k);
+    if (old) { old.transaksi += trx; merged++; } else byKey.set(k, { nama, nopeg, transaksi: trx });
+  });
+  return { rows: [...byKey.values()], skipped, merged };
+}
 function renderPreview() {
-  const rows = mappedRows();
+  const grandMap = mapTarget === 'grand';
+  const info = grandMap ? grandRows() : null;
+  const rows = grandMap ? info.rows : mappedRows();
   const t = $('#mapPreview');
-  t.innerHTML = '<tr><th>#</th><th>Nama</th><th>Nopeg</th></tr>';
+  t.innerHTML = '<tr><th>#</th><th>Nama</th><th>Nopeg</th>' + (grandMap ? '<th>Transaksi</th>' : '') + '</tr>';
   rows.slice(0, 6).forEach((p, i) => {
     const tr = t.insertRow();
     tr.insertCell().textContent = i + 1; tr.insertCell().textContent = p.nama; tr.insertCell().textContent = p.nopeg || '—';
+    if (grandMap) tr.insertCell().textContent = fmtNum(p.transaksi);
   });
-  if (rows.length > 6) { const tr = t.insertRow(); const c = tr.insertCell(); c.colSpan = 3; c.textContent = `… dan ${rows.length - 6} lainnya`; c.style.color = '#8a90a2'; }
-  $('#btnApply').textContent = `Gunakan data ini (${rows.length} peserta)`;
+  const note = (text, color) => { const c = t.insertRow().insertCell(); c.colSpan = 4; c.textContent = text; c.style.color = color; c.style.whiteSpace = 'normal'; };
+  if (rows.length > 6) note(`… dan ${rows.length - 6} lainnya`, '#8a90a2');
+  if (info && info.merged) note(`${info.merged} baris milik orang yang sama dijumlahkan transaksinya.`, '#fcd34d');
+  if (info && info.skipped) note(`${info.skipped} baris dilewati karena jumlah transaksinya kosong atau bukan angka.`, '#fca5a5');
+  $('#btnApply').textContent = `Gunakan data ${grandMap ? 'Grand Prize ' : 'ini '}(${rows.length} peserta)`;
   $('#btnApply').disabled = !rows.length;
 }
 $('#mapSheet').onchange = e => loadSheet(e.target.value);
 $('#mapHeader').onchange = () => buildColumnSelects(false);
 $('#mapNama').onchange = renderPreview;
 $('#mapNopeg').onchange = renderPreview;
+$('#mapTrx').onchange = renderPreview;
 $('#btnApply').onclick = () => {
   if (phase !== 'idle') return toast('Tunggu pengundian selesai.');
+  if (mapTarget === 'grand') {
+    const { rows: list, skipped } = grandRows();
+    state.grand = list; state.gugur = [];
+    save(); renderCounts();
+    $('#mapper').hidden = true;
+    return toast(`${list.length} peserta Grand Prize dimuat dari ${fileName}` + (skipped ? ` (${skipped} baris dilewati)` : ''));
+  }
   const rows = mappedRows();
   // drop exact duplicates (same nopeg + nama)
   const seen = new Set(); const uniq = [];
@@ -956,6 +1145,23 @@ $('#btnTemplate').onclick = () => {
   const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, ws, 'Peserta');
   XLSX.writeFile(book, 'template_peserta.xlsx');
 };
+$('#btnTemplateGrand').onclick = () => {
+  if (typeof XLSX === 'undefined') return toast('Library Excel tidak ditemukan.');
+  const ws = XLSX.utils.aoa_to_sheet([
+    ['Nama', 'Nopeg', 'Jumlah Transaksi'],
+    ['Budi Santoso', '100001', 12],
+    ['Siti Aminah', '100002', 27],
+    ['Andi Pratama', '100003', 8]
+  ]);
+  ws['!cols'] = [{ wch: 32 }, { wch: 14 }, { wch: 20 }];
+  const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, ws, 'Grand Prize');
+  XLSX.writeFile(book, 'template_grand_prize.xlsx');
+};
+$('#btnClearGrand').onclick = () => {
+  if (phase !== 'idle' || !state.grand.length) return;
+  if (!confirm(`Hapus data Grand Prize (${state.grand.length} peserta)?`)) return;
+  state.grand = []; state.gugur = []; save(); renderCounts();
+};
 $('#btnClearPeserta').onclick = () => {
   if (phase !== 'idle') return;
   if (!state.participants.length) return;
@@ -973,12 +1179,13 @@ function renderWinners() {
     const info = document.createElement('div');
     const n = document.createElement('div'); n.className = 'w-name'; n.textContent = w.nama;
     const sub = document.createElement('div'); sub.className = 'w-sub';
-    sub.textContent = [w.nopeg && 'Nopeg ' + w.nopeg, w.hadiah, new Date(w.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ');
+    sub.textContent = [w.nopeg && 'Nopeg ' + w.nopeg, w.grandList && fmtNum(w.transaksi) + ' transaksi', w.hadiah, new Date(w.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ');
     info.append(n, sub);
     const x = document.createElement('button'); x.className = 'x'; x.textContent = 'Batalkan';
     x.title = 'Batalkan kemenangan (mis. pemenang tidak hadir). Peserta kembali ikut undian.';
     x.onclick = () => {
-      if (!confirm(`Batalkan kemenangan ${w.nama}?`)) return;
+      if (!confirm(`Batalkan kemenangan ${w.nama}?` + (w.byTop ? '\nPeserta ini tidak akan dipilih lagi untuk Grand Prize, dan peringkat di bawahnya naik menggantikan.' : ''))) return;
+      if (w.byTop) state.gugur.push(personKey(w));
       state.winners.splice(i, 1); if (w.prizeId && w.prizeId === S().currentPrize) syncBatch(); save(); renderWinners(); renderCounts(); renderPrizeEditor();
     };
     li.append(no, info, x); ul.append(li);
@@ -987,10 +1194,10 @@ function renderWinners() {
 }
 $('#btnExport').onclick = () => {
   if (!state.winners.length) return toast('Belum ada pemenang untuk diexport.');
-  const rows = [['No', 'Nama', 'Nopeg', 'Hadiah', 'Waktu']];
-  state.winners.forEach((w, i) => rows.push([i + 1, w.nama, w.nopeg, w.hadiah || '', new Date(w.waktu).toLocaleString('id-ID')]));
+  const rows = [['No', 'Nama', 'Nopeg', 'Hadiah', 'Waktu', 'Jumlah Transaksi']];
+  state.winners.forEach((w, i) => rows.push([i + 1, w.nama, w.nopeg, w.hadiah || '', new Date(w.waktu).toLocaleString('id-ID'), w.grandList ? w.transaksi : '']));
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = [{ wch: 5 }, { wch: 32 }, { wch: 14 }, { wch: 24 }, { wch: 22 }];
+  ws['!cols'] = [{ wch: 5 }, { wch: 32 }, { wch: 14 }, { wch: 24 }, { wch: 22 }, { wch: 18 }];
   const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, ws, 'Pemenang');
   const rekap = [['Sponsor', 'Hadiah', 'Jumlah', 'Sudah diundi', 'Sisa']];
   prizes().forEach(p => rekap.push([p.sponsor || '', (p.grand ? '[GRAND PRIZE] ' : '') + (p.nama || ''), p.qty | 0, usedOf(p), remainingOf(p)]));
@@ -1002,7 +1209,7 @@ $('#btnExport').onclick = () => {
 $('#btnResetWin').onclick = () => {
   if (!state.winners.length || phase !== 'idle') return;
   if (!confirm(`Hapus semua ${state.winners.length} pemenang? Semua peserta akan kembali ikut undian.`)) return;
-  state.winners = []; syncBatch(); save(); renderWinners(); renderCounts();
+  state.winners = []; state.gugur = []; syncBatch(); save(); renderWinners(); renderCounts();
   renderPrizeEditor(); resetCard(); btnDraw.textContent = 'MULAI';
 };
 
@@ -1171,13 +1378,14 @@ function bindSeg(id, key, after) {
   $$(`#${id} button`).forEach(b => b.onclick = () => { S()[key] = b.dataset.v; save(); syncSeg(); after && after(); });
 }
 function syncSeg() {
-  [['segStop', 'stopMode'], ['segBg', 'bgType'], ['segFit', 'bgFit']].forEach(([id, key]) =>
+  [['segStop', 'stopMode'], ['segBg', 'bgType'], ['segFit', 'bgFit'], ['segGrand', 'grandMode']].forEach(([id, key]) =>
     $$(`#${id} button`).forEach(b => b.classList.toggle('active', b.dataset.v === S()[key])));
   $('#durField').style.display = S().stopMode === 'auto' ? '' : 'none';
 }
 bindSeg('segStop', 'stopMode');
 bindSeg('segBg', 'bgType', () => { if (S().bgType === 'image' && !bgUrl) $('#imgInput').click(); applyBg(); });
 bindSeg('segFit', 'bgFit', applyBg);
+bindSeg('segGrand', 'grandMode', () => renderCounts());
 
 function bindRange(id, key, out, fmt, after) {
   const el = $('#' + id), o = $('#' + out);
@@ -1200,8 +1408,22 @@ function init() {
   bindRange('optSlow', 'slow', 'outSlow', v => v ? `${v} detik` : 'Mati');
   bindRange('optOverlay', 'overlay', 'outOverlay', v => `${v}%`, applyBg);
   bindText('optTitle', 'title'); bindText('optSubtitle', 'subtitle');
+  // pickers show the built-in colours until the operator chooses their own
+  const textColors = [['optTitleColor', 'titleColor', '#ffffff'], ['optSubtitleColor', 'subtitleColor', '#c4c4cc']];
+  textColors.forEach(([id, key, fallback]) => {
+    const el = $('#' + id); el.value = S()[key] || fallback;
+    el.oninput = () => { S()[key] = el.value; save(); renderText(); };
+  });
+  $('#btnResetTextColor').onclick = () => {
+    textColors.forEach(([id, key, fallback]) => { S()[key] = ''; $('#' + id).value = fallback; });
+    save(); renderText();
+  };
   bindCheck('optRemove', 'removeWinner', renderCounts);
   bindCheck('optSound', 'sound'); bindCheck('optConfetti', 'confetti');
+  bindCheck('optGrandExclude', 'grandExcludeWinners', renderCounts); bindCheck('optGrandShow', 'grandShowTrx');
+  const gt = $('#optGrandTop'); gt.value = S().grandTop;
+  gt.oninput = () => { const v = parseInt(gt.value, 10); if (v >= 1) { S().grandTop = v; save(); renderGrand(); } };
+  gt.onchange = () => { gt.value = S().grandTop; };
   const acc = $('#optAccent'); acc.value = S().accent;
   acc.oninput = () => { S().accent = acc.value; save(); renderText(); };
   const bc = $('#optBgColor'); bc.value = S().bgColor;
