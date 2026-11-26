@@ -4,7 +4,7 @@ Aplikasi undian pemenang acara berbasis browser. Cukup buka `index.html` di Chro
 
 ## Fitur
 - **Import peserta dari Excel** (.xlsx / .xls / .csv): kolom Nama dan Nopeg terdeteksi otomatis, bisa dipilih manual, dan ada pratinjau sebelum dipakai. Tersedia tombol unduh template.
-- **Daftar hadiah** beserta stoknya (Pengaturan → Hadiah). Saat hadiah dipilih, jumlah pemenang per putaran terisi otomatis sesuai sisa stok dan tetap bisa diubah. Bila jumlah yang diketik melebihi stok, stok hadiah dinaikkan otomatis. Stok berkurang otomatis.
+- **Daftar hadiah** beserta stoknya (tombol **+ Kelola** atau Pengaturan → Hadiah): tambah, ubah, dan hapus hadiah sendiri, lengkap dengan hitungan jumlahnya. Saat hadiah dipilih, jumlah pemenang per putaran terisi otomatis sesuai sisa stok dan tetap bisa diubah. Bila jumlah yang diketik melebihi stok, stok hadiah dinaikkan otomatis. Stok berkurang otomatis.
 - **Atur kecepatan**: jumlah nama per detik, berhenti otomatis (dengan durasi) atau manual, serta efek melambat sebelum pemenang tampil.
 - **Background**: pilihan gradasi, warna polos, atau gambar sendiri (bisa dihapus), dan pengaturan tingkat gelap.
 - **Tampilan**: judul acara, sub judul, dan warna aksen bisa diubah.
@@ -13,11 +13,14 @@ Aplikasi undian pemenang acara berbasis browser. Cukup buka `index.html` di Chro
 - Semua data tersimpan otomatis di browser.
 
 ## Tombol keyboard
+Panduan tombol muncul otomatis saat pertama kali dibuka, dan bisa dibuka lagi lewat tombol **?** di kanan atas.
+
 | Tombol | Fungsi |
 |---|---|
 | `Spasi` / `Enter` | Mulai / berhenti |
 | `F` | Layar penuh |
 | `S` | Pengaturan |
+| `H` | Sembunyikan / tampilkan menu atas (pilihan hadiah, Pemenang, Layar penuh, Pengaturan) |
 | `Esc` | Tutup panel |
 
 ## Catatan
