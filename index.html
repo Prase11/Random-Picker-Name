@@ -386,6 +386,7 @@
 
       <span class="field-title">Daftar hadiah</span>
       <p class="hint" style="margin:0 0 12px">Isian bisa langsung diubah. Stok berkurang otomatis setiap ada pemenang, dan kembali bila kemenangan dibatalkan.</p>
+      <p class="hint" id="critWarn" style="margin:0 0 12px;color:#fca5a5" hidden></p>
       <div id="prizeList"></div>
       <button class="btn block" id="btnDefaultPrize">Muat ulang daftar Doorprize Jumat</button>
     </section>
@@ -624,8 +625,8 @@ const personKey = p => String(p.nopeg || '').trim().toLowerCase() || 'nama:' + S
 const fmtNum = n => Number(n).toLocaleString('id-ID');
 /* ---------- eligibility per prize: religion and employee status ---------- */
 const CRIT = [
-  { key: 'agama', label: 'Agama', base: ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'] },
-  { key: 'status', label: 'Status karyawan', base: ['Permanen', 'Tidak Permanen'] }
+  { key: 'agama', label: 'Agama', base: ['Buddha', 'Catholic', 'Hindu', 'Islam', 'Konghucu', 'Protestan'] },
+  { key: 'status', label: 'Status karyawan', base: ['Permanent', 'Contract'] }
 ];
 const titleCase = t => t.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
 // map the usual spellings found in HR exports onto one value
@@ -633,8 +634,8 @@ function normAgama(v) {
   const t = String(v ?? '').trim(), x = t.toLowerCase();
   if (!t || /^[-–]+$/.test(t)) return '';
   if (/islam|moslem|muslim/.test(x)) return 'Islam';
-  if (/kat(h)?olik|catholic/.test(x)) return 'Katolik';
-  if (/kristen|protestan|christian/.test(x)) return 'Kristen';
+  if (/kat(h)?olik|catholic/.test(x)) return 'Catholic';
+  if (/protestan|kristen|christian/.test(x)) return 'Protestan';
   if (/hindu/.test(x)) return 'Hindu';
   if (/budd?h/.test(x)) return 'Buddha';
   if (/kh?ong\s*h?u\s*c/.test(x)) return 'Konghucu';
@@ -643,13 +644,30 @@ function normAgama(v) {
 function normStatus(v) {
   const t = String(v ?? '').trim(), x = t.toLowerCase();
   if (!t || /^[-–]+$/.test(t)) return '';
-  if (/\bpkwtt\b/.test(x)) return 'Permanen';
-  if (/(non|tidak|bukan|im)[\s_-]*(permanen|permanent|tetap)|kontrak|contract|\bpkwt\b|temporary|outsourc|alih daya|magang|intern|honor/.test(x)) return 'Tidak Permanen';
-  if (/permanen|permanent|tetap/.test(x)) return 'Permanen';
+  if (/\bpkwtt\b/.test(x)) return 'Permanent';
+  if (/(non|tidak|bukan)[\s_-]*(permanen|permanent|tetap)|kontrak|contract|\bpkwt\b/.test(x)) return 'Contract';
+  if (/permanen|permanent|tetap/.test(x)) return 'Permanent';
   return titleCase(t);
 }
-const critOptions = (c, prize) => [...new Set([...c.base, ...state.participants.map(p => p[c.key]),
-  ...state.grand.map(p => p[c.key]), ...((prize && prize[c.key]) || [])].filter(Boolean))];
+// only the official values get a checkbox; one that is already ticked stays visible so it can be unticked
+const critOptions = (c, prize) => [...new Set([...c.base, ...((prize && prize[c.key]) || [])])];
+// values found in the participant data that match none of the checkboxes
+function unknownValues(c) {
+  const count = {};
+  [...state.participants, ...state.grand].forEach(p => { const v = p[c.key]; if (v && !c.base.includes(v)) count[v] = (count[v] || 0) + 1; });
+  return Object.entries(count).map(([v, n]) => `${v} (${n})`);
+}
+// rename values saved by the previous version (Katolik, Kristen, Permanen, Tidak Permanen)
+function migrateValues() {
+  [state.participants, state.grand, state.winners].forEach(list => list.forEach(p => {
+    if (p.agama) p.agama = normAgama(p.agama);
+    if (p.status) p.status = normStatus(p.status);
+  }));
+  prizes().forEach(p => {
+    if (p.agama) p.agama = [...new Set(p.agama.map(normAgama))];
+    if (p.status) p.status = [...new Set(p.status.map(normStatus))];
+  });
+}
 const critText = prize => CRIT.filter(c => prize && prize[c.key] && prize[c.key].length)
   .map(c => `${c.label}: ${prize[c.key].join(', ')}`).join('; ');
 const mainByKey = () => new Map(state.participants.map(p => [personKey(p), p]));
@@ -1180,6 +1198,8 @@ function renderPreview() {
     rows.forEach(p => { const v = p[c.key] || '(kosong)'; count[v] = (count[v] || 0) + 1; });
     if (+$(c.key === 'agama' ? '#mapAgama' : '#mapStatus').value >= 0)
       note(`${c.label} terbaca: ` + Object.entries(count).map(([v, n]) => `${v} (${n})`).join(', '), '#a7f3d0');
+    const odd = Object.keys(count).filter(v => v !== '(kosong)' && !c.base.includes(v));
+    if (odd.length) note(`Perhatian: ${c.label} "${odd.join('", "')}" tidak dikenal. Pastikan kolom yang dipilih sudah benar.`, '#fca5a5');
   });
   if (info && info.merged) note(`${info.merged} baris milik orang yang sama dijumlahkan transaksinya.`, '#fcd34d');
   if (info && info.skipped) note(`${info.skipped} baris dilewati karena jumlah transaksinya kosong atau bukan angka.`, '#fca5a5');
@@ -1217,9 +1237,9 @@ $('#btnTemplate').onclick = () => {
   if (typeof XLSX === 'undefined') return toast('Library Excel tidak ditemukan.');
   const ws = XLSX.utils.aoa_to_sheet([
     ['Nama', 'Nopeg', 'Agama', 'Employee Status'],
-    ['Budi Santoso', '100001', 'Islam', 'Permanen'],
-    ['Siti Aminah', '100002', 'Islam', 'Tidak Permanen'],
-    ['Andi Pratama', '100003', 'Kristen', 'Permanen']
+    ['Budi Santoso', '100001', 'Islam', 'Permanent'],
+    ['Siti Aminah', '100002', 'Islam', 'Contract'],
+    ['Andi Pratama', '100003', 'Protestan', 'Permanent']
   ]);
   ws['!cols'] = [{ wch: 32 }, { wch: 14 }, { wch: 14 }, { wch: 20 }];
   const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, ws, 'Peserta');
@@ -1229,9 +1249,9 @@ $('#btnTemplateGrand').onclick = () => {
   if (typeof XLSX === 'undefined') return toast('Library Excel tidak ditemukan.');
   const ws = XLSX.utils.aoa_to_sheet([
     ['Nama', 'Nopeg', 'Agama', 'Employee Status', 'Jumlah Transaksi'],
-    ['Budi Santoso', '100001', 'Islam', 'Permanen', 12],
-    ['Siti Aminah', '100002', 'Islam', 'Tidak Permanen', 27],
-    ['Andi Pratama', '100003', 'Kristen', 'Permanen', 8]
+    ['Budi Santoso', '100001', 'Islam', 'Permanent', 12],
+    ['Siti Aminah', '100002', 'Islam', 'Contract', 27],
+    ['Andi Pratama', '100003', 'Protestan', 'Permanent', 8]
   ]);
   ws['!cols'] = [{ wch: 32 }, { wch: 14 }, { wch: 14 }, { wch: 20 }, { wch: 20 }];
   const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, ws, 'Grand Prize');
@@ -1321,6 +1341,10 @@ function renderNewCrit() {
 }
 function renderPrizeEditor() {
   renderNewCrit();
+  const odd = CRIT.map(c => [c, unknownValues(c)]).filter(([, v]) => v.length)
+    .map(([c, v]) => `${c.label} lain di data: ${v.join(', ')}`);
+  $('#critWarn').hidden = !odd.length;
+  $('#critWarn').textContent = odd.length ? `${odd.join('. ')}. Peserta ini tidak ikut hadiah yang mensyaratkannya.` : '';
   const wrap = $('#prizeList');
   wrap.replaceChildren();
   prizes().forEach((p, i) => {
@@ -1518,6 +1542,7 @@ function bindCheck(id, key, after) {
 
 function init() {
   load();
+  migrateValues();
   bindRange('optSpeed', 'speed', 'outSpeed', v => `${v} nama/detik`);
   bindRange('optDuration', 'duration', 'outDuration', v => `${v} detik`);
   bindRange('optSlow', 'slow', 'outSlow', v => v ? `${v} detik` : 'Mati');
