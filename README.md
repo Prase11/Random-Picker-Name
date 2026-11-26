@@ -9,7 +9,7 @@ Aplikasi undian pemenang acara berbasis browser. Cukup buka `index.html` di Chro
 - **Syarat peserta per hadiah**: centang Agama (Buddha, Catholic, Hindu, Islam, Konghucu, Protestan) dan Employee Status (Permanent / Contract) di tiap hadiah. Tidak ada yang dicentang berarti semua peserta berhak. Data dibaca dari kolom Excel Agama dan Employee Status.
 - **Atur kecepatan**: jumlah nama per detik, berhenti otomatis (dengan durasi) atau manual, serta efek melambat sebelum pemenang tampil.
 - **Background**: pilihan gradasi, warna polos, atau gambar sendiri (bisa dihapus), dan pengaturan tingkat gelap.
-- **Tampilan**: judul acara dan sub judul (teks dan warnanya) serta warna aksen bisa diubah.
+- **Tampilan**: judul acara dan sub judul (teks dan warnanya) serta warna aksen bisa diubah. Semua pilihan warna bisa diisi dengan kode HEX.
 - **Daftar pemenang**: export ke Excel, dan kemenangan bisa dibatalkan bila pemenang tidak hadir.
 - Opsi agar pemenang tidak ikut diundi lagi. Konfeti dan suara bisa dimatikan.
 - Semua data tersimpan otomatis di browser.

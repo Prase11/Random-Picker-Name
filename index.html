@@ -169,6 +169,8 @@
   .row{display:flex;gap:10px;align-items:center}
   .row > *{flex:1}
   .row > input.text-color{flex:0 0 52px;width:52px;height:44px}
+  input[type=text].hex,.row > input[type=text].hex{flex:0 0 104px;width:104px;height:44px;text-transform:uppercase;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+  input[type=text].hex.bad{border-color:#ef4444}
   .range-head{display:flex;justify-content:space-between;align-items:baseline}
   .range-head output{font-weight:700;color:var(--accent);font-size:14px}
   .check{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;margin-bottom:12px}
@@ -432,13 +434,13 @@
       <div class="field">
         <label for="optSubtitle">Teks kecil di atas judul</label>
         <div class="row"><input type="text" id="optSubtitle"><input type="color" class="text-color" id="optSubtitleColor" title="Warna teks kecil" aria-label="Warna teks kecil"></div>
-        <div class="hint">Klik kotak warna di sebelah kanan untuk mengganti warna tulisan.</div>
+        <div class="hint">Klik kotak warna, atau ketik kode HEX (contoh: #FF8800).</div>
         <button type="button" class="btn" id="btnResetTextColor" style="margin-top:10px">Kembalikan warna tulisan awal</button>
       </div>
       <div class="field">
         <span class="field-title">Warna aksen</span>
         <div class="row" style="justify-content:flex-start">
-          <input type="color" id="optAccent" style="flex:0 0 46px">
+          <input type="color" id="optAccent" class="text-color">
           <span class="hint" style="margin:0">Warna tombol, label, dan sorotan pemenang.</span>
         </div>
       </div>
@@ -462,7 +464,7 @@
 
       <div class="field" data-bg="color">
         <span class="field-title">Warna</span>
-        <input type="color" id="optBgColor">
+        <div class="row" style="justify-content:flex-start"><input type="color" id="optBgColor" class="text-color"></div>
       </div>
 
       <div class="field" data-bg="image">
@@ -1540,6 +1542,35 @@ function bindCheck(id, key, after) {
   el.onchange = () => { S()[key] = el.checked; save(); after && after(); };
 }
 
+/* every colour picker gets a matching HEX field */
+function parseHex(text) {
+  const m = String(text).trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!m) return null;
+  const h = m[1].length === 3 ? [...m[1]].map(c => c + c).join('') : m[1];
+  return '#' + h.toLowerCase();
+}
+function attachHex(color, label) {
+  const hex = document.createElement('input');
+  hex.type = 'text'; hex.className = 'hex'; hex.maxLength = 9; hex.spellcheck = false; hex.placeholder = '#RRGGBB';
+  hex.id = color.id + 'Hex'; hex.title = 'Kode HEX'; hex.setAttribute('aria-label', 'Kode HEX ' + label);
+  color.after(hex);
+  color.hexSync = () => { hex.value = color.value.toUpperCase(); hex.classList.remove('bad'); };
+  const apply = v => { color.value = v; color.oninput(); };
+  color.addEventListener('input', color.hexSync);
+  // while typing, apply only complete 6-digit codes; short codes are expanded on Enter or when leaving the field
+  hex.oninput = () => {
+    const v = parseHex(hex.value);
+    hex.classList.toggle('bad', !v);
+    if (v && hex.value.trim().replace('#', '').length === 6) apply(v);
+  };
+  hex.onchange = () => {
+    const v = parseHex(hex.value);
+    if (v) apply(v); else toast('Kode HEX tidak valid. Contoh yang benar: #FF8800');
+    color.hexSync();
+  };
+  color.hexSync();
+}
+
 function init() {
   load();
   migrateValues();
@@ -1555,7 +1586,7 @@ function init() {
     el.oninput = () => { S()[key] = el.value; save(); renderText(); };
   });
   $('#btnResetTextColor').onclick = () => {
-    textColors.forEach(([id, key, fallback]) => { S()[key] = ''; $('#' + id).value = fallback; });
+    textColors.forEach(([id, key, fallback]) => { S()[key] = ''; const el = $('#' + id); el.value = fallback; el.hexSync(); });
     save(); renderText();
   };
   bindCheck('optRemove', 'removeWinner', renderCounts);
@@ -1570,6 +1601,8 @@ function init() {
   bc.oninput = () => { S().bgColor = bc.value; save(); applyBg(); };
 
   document.body.classList.toggle('bar-hidden', !!S().barHidden);
+  [['optTitleColor', 'warna judul'], ['optSubtitleColor', 'warna teks kecil'], ['optAccent', 'warna aksen'], ['optBgColor', 'warna background']]
+    .forEach(([id, label]) => attachHex($('#' + id), label));
   syncSeg(); renderText(); renderCounts(); renderWinners(); renderPrizeEditor(); applyBg();
   loadBgImage().then(applyBg);
   if (state.participants.length) dNopeg.textContent = `${state.participants.length} peserta`;
