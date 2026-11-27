@@ -651,7 +651,7 @@ const DEFAULT_SETTINGS = {
   boxMode: 'gradient', boxColor: '#111827', boxAlpha: 0, boxWidth: 100, boxHeight: 100,
   speed: 20, stopMode: 'auto', duration: 5, slow: 2,
   winLimit: 'prize', sound: true, confetti: true,
-  grandMode: 'top', grandTop: 1, grandExcludeWinners: true, grandShowTrx: true,
+  grandMode: 'top', grandTop: 1, grandExcludeWinners: true, grandShowTrx: false, trxRev: 1,
   accent: '#facc15',
   bgType: 'gradient', bgGradient: 0, bgColor: '#0f172a', bgFit: 'cover', overlay: 30
 };
@@ -677,6 +677,12 @@ function load() {
           list.splice(g < 0 ? list.length : g, 0, ...structuredClone(DEFAULT_PRIZES.filter(p => p.id.startsWith('inhealth'))));
         }
         state.settings.prizeRev = 2;
+        save();
+      }
+      // the transaction count used to show by default: hide it once, so ticking it again sticks
+      if (raw.settings && !raw.settings.trxRev) {
+        state.settings.grandShowTrx = false;
+        state.settings.trxRev = 1;
         save();
       }
     }
@@ -1172,7 +1178,8 @@ function pickTop(n) {
   const ranked = pickWinners(drawPool.length).sort((a, b) => b.transaksi - a.transaksi);
   if (ranked.length > n && ranked[n].transaksi === ranked[n - 1].transaksi) {
     const v = ranked[n - 1].transaksi;
-    tieNote = `${ranked.filter(p => p.transaksi === v).length} peserta sama-sama memiliki ${fmtNum(v)} transaksi, pemenang dipilih acak di antara mereka.`;
+    const what = S().grandShowTrx ? `memiliki ${fmtNum(v)} transaksi` : 'memiliki jumlah transaksi yang sama';
+    tieNote = `${ranked.filter(p => p.transaksi === v).length} peserta sama-sama ${what}, pemenang dipilih acak di antara mereka.`;
   }
   return ranked.slice(0, n);
 }
@@ -1541,7 +1548,7 @@ function renderWinners() {
     const info = document.createElement('div');
     const n = document.createElement('div'); n.className = 'w-name'; n.textContent = w.nama;
     const sub = document.createElement('div'); sub.className = 'w-sub';
-    sub.textContent = [w.nopeg && 'Nopeg ' + w.nopeg, w.grandList && fmtNum(w.transaksi) + ' transaksi', w.hadiah, new Date(w.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ');
+    sub.textContent = [w.nopeg && 'Nopeg ' + w.nopeg, w.grandList && S().grandShowTrx && fmtNum(w.transaksi) + ' transaksi', w.hadiah, new Date(w.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ');
     info.append(n, sub);
     const x = document.createElement('button'); x.className = 'x'; x.textContent = 'Batalkan';
     x.title = 'Batalkan kemenangan (mis. pemenang tidak hadir). Peserta kembali ikut undian.';
@@ -1872,7 +1879,7 @@ function init() {
     save(); renderText();
   };
   bindCheck('optSound', 'sound'); bindCheck('optConfetti', 'confetti');
-  bindCheck('optGrandExclude', 'grandExcludeWinners', renderCounts); bindCheck('optGrandShow', 'grandShowTrx');
+  bindCheck('optGrandExclude', 'grandExcludeWinners', renderCounts); bindCheck('optGrandShow', 'grandShowTrx', renderWinners);
   const gt = $('#optGrandTop'); gt.value = S().grandTop;
   gt.oninput = () => { const v = parseInt(gt.value, 10); if (v >= 1) { S().grandTop = v; save(); renderGrand(); } };
   gt.onchange = () => { gt.value = S().grandTop; };
