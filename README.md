@@ -11,7 +11,8 @@ Aplikasi undian pemenang acara berbasis browser. Cukup buka `index.html` di Chro
 - **Background**: pilihan gradasi, warna polos, atau gambar sendiri (bisa dihapus), dan pengaturan tingkat gelap.
 - **Tampilan**: judul acara dan sub judul (teks dan warnanya) serta warna aksen bisa diubah. Semua pilihan warna bisa diisi dengan kode HEX.
 - **Daftar pemenang**: export ke Excel, dan kemenangan bisa dibatalkan bila pemenang tidak hadir.
-- Opsi agar pemenang tidak ikut diundi lagi. Konfeti dan suara bisa dimatikan.
+- **Data duplikat tetap disimpan**: Nama dan Nopeg yang muncul berkali-kali di Excel (misalnya per transaksi) memberi peluang lebih besar. Satu orang hanya bisa menang sekali per hadiah, tapi bisa menang lagi di hadiah lain (bisa diubah menjadi sekali untuk semua hadiah).
+- Konfeti dan suara bisa dimatikan.
 - Semua data tersimpan otomatis di browser.
 
 ## Tombol keyboard

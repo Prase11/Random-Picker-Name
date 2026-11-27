@@ -285,9 +285,10 @@
     <!-- Peserta -->
     <section class="pane active" data-pane="peserta">
       <div class="box">
-        <div class="stat"><span>Total peserta</span><b id="sTotal">0</b></div>
-        <div class="stat"><span>Sudah menang</span><b id="sWon">0</b></div>
-        <div class="stat" style="margin:0"><span>Memenuhi syarat hadiah terpilih</span><b id="sPool">0</b></div>
+        <div class="stat"><span>Total entri (baris Excel)</span><b id="sEntries">0</b></div>
+        <div class="stat"><span>Jumlah orang</span><b id="sTotal">0</b></div>
+        <div class="stat"><span>Jumlah kemenangan</span><b id="sWon">0</b></div>
+        <div class="stat" style="margin:0"><span>Orang yang berhak ikut hadiah terpilih</span><b id="sPool">0</b></div>
       </div>
 
       <div class="field" id="fieldMain">
@@ -324,7 +325,12 @@
       </div>
 
       <div class="field">
-        <label class="check"><input type="checkbox" id="optRemove"> <span>Pemenang tidak ikut diundi lagi<div class="hint" style="margin:2px 0 0">Satu orang hanya bisa menang sekali.</div></span></label>
+        <span class="field-title">Batas menang untuk satu orang (doorprize)</span>
+        <div class="seg" id="segLimit">
+          <button data-v="prize">Sekali per hadiah</button>
+          <button data-v="all">Sekali untuk semua hadiah</button>
+        </div>
+        <div class="hint">Nama dan Nopeg yang muncul berkali-kali di Excel tetap disimpan apa adanya, sehingga peluangnya lebih besar. Di satu hadiah, satu orang tetap hanya bisa menang sekali. Grand Prize memakai aturannya sendiri.</div>
       </div>
 
       <hr class="section-sep">
@@ -560,7 +566,7 @@ const DEFAULT_SETTINGS = {
   prizes: DEFAULT_PRIZES, currentPrize: 'aerohajj', batch: 5, batchTyped: false, barHidden: false, helpSeen: false, prizeRev: 2,
   titleColor: '', subtitleColor: '',
   speed: 20, stopMode: 'auto', duration: 5, slow: 2,
-  removeWinner: true, sound: true, confetti: true,
+  winLimit: 'prize', sound: true, confetti: true,
   grandMode: 'top', grandTop: 1, grandExcludeWinners: true, grandShowTrx: true,
   accent: '#facc15',
   bgType: 'gradient', bgGradient: 0, bgColor: '#0f172a', bgFit: 'cover', overlay: 30
@@ -578,6 +584,7 @@ function load() {
       state.gugur = Array.isArray(raw.gugur) ? raw.gugur : [];
       state.settings = { ...structuredClone(DEFAULT_SETTINGS), ...(raw.settings || {}) };
       delete state.settings.prize;   // free-text prize field from the previous version
+      delete state.settings.removeWinner;   // replaced by winLimit
       // Inhealth arrived after some prize lists were already saved: add it once, so later deletions stick
       if (raw.settings && raw.settings.prizes && !(raw.settings.prizeRev >= 2)) {
         const list = state.settings.prizes;
@@ -681,15 +688,18 @@ function eligible(list, prize) {
   const main = mainByKey();
   return list.filter(p => rules.every(c => prize[c.key].includes(attrOf(p, c.key, main))));
 }
-// pass null to get everyone still in the draw, without the prize criteria
-function pool(prize = currentPrize()) {
+// one person = same nopeg + name; each Excel row is one entry, so more rows means a bigger chance
+const peopleCount = list => new Set(list.map(keyOf)).size;
+// entries that may still win this prize; useCriteria=false skips the religion/status rules
+function pool(prize = currentPrize(), useCriteria = true) {
   let list = state.participants;
-  if (S().removeWinner) {
-    const won = new Set(state.winners.map(keyOf));
-    const wonGrand = new Set(state.winners.filter(w => w.grandList).map(personKey));
-    list = list.filter(p => !won.has(keyOf(p)) && !wonGrand.has(personKey(p)));
-  }
-  return eligible(list, prize);
+  const once = S().winLimit === 'all';
+  const prizeId = prize ? prize.id : '';
+  const done = state.winners.filter(w => once || (w.prizeId || '') === prizeId);
+  const won = new Set(done.map(keyOf));
+  const wonGrand = new Set(once ? done.filter(w => w.grandList).map(personKey) : []);
+  list = list.filter(p => !won.has(keyOf(p)) && !wonGrand.has(personKey(p)));
+  return useCriteria ? eligible(list, prize) : list;
 }
 const grandPrize = () => currentPrize()?.grand ? currentPrize() : prizes().find(p => p.grand) || null;
 function grandPool(prize = grandPrize()) {
@@ -749,10 +759,11 @@ function topRange(list, size) {
   return sorted.filter(p => p.transaksi >= cut);
 }
 function renderCounts() {
-  const total = state.participants.length, pl = pool().length, won = state.winners.length;
+  const total = peopleCount(state.participants), pl = peopleCount(pool()), won = state.winners.length;
   const g = usesGrandList(currentPrize());
   $('#poolCount').textContent = g ? grandPool().length : pl;
   $('#totalCount').textContent = g ? state.grand.length : total;
+  $('#sEntries').textContent = state.participants.length;
   $('#sTotal').textContent = total; $('#sPool').textContent = pl; $('#sWon').textContent = won;
   $('#winBadge').textContent = won;
   const totalQty = prizes().reduce((s, p) => s + (p.qty | 0), 0);
@@ -890,20 +901,23 @@ function startDraw() {
   drawPool = drawGrand ? grandPool(drawPrize) : pool(drawPrize);
   if (!drawPool.length) {
     const rules = critText(drawPrize);
-    if (rules && (drawGrand ? grandPool(null) : pool(null)).length) {
+    if (rules && (drawGrand ? grandPool(null) : pool(drawPrize, false)).length) {
       toast(`Tidak ada peserta yang memenuhi syarat hadiah ini (${rules}). Cek syarat di Pengaturan → Hadiah, atau import ulang Excel yang berisi Agama dan Employee Status.`);
     } else if (drawGrand) {
       toast(state.grand.length ? 'Semua peserta Grand Prize sudah menang atau dibatalkan.'
         : 'Data Grand Prize belum diimport. Import di Pengaturan → Peserta, atau pilih cara Acak.');
     } else {
-      toast(state.participants.length ? 'Semua peserta sudah menang. Reset pemenang untuk mengundi ulang.' : 'Belum ada peserta. Import Excel di Pengaturan → Peserta.');
+      toast(!state.participants.length ? 'Belum ada peserta. Import Excel di Pengaturan → Peserta.'
+        : S().winLimit === 'all' ? 'Semua peserta sudah menang. Reset pemenang untuk mengundi ulang.'
+        : 'Semua peserta sudah memenangkan hadiah ini. Pilih hadiah lain.');
       if (!state.participants.length) openDrawer('settings');
     }
     return;
   }
   const asked = Math.max(1, S().batch | 0);
-  let n = Math.min(asked, drawPool.length);
-  let note = n < asked ? `Peserta ${critText(drawPrize) ? 'yang memenuhi syarat' : 'tersisa'} hanya ${drawPool.length}, jadi yang diundi ${n} orang.` : '';
+  const people = drawGrand ? drawPool.length : peopleCount(drawPool);
+  let n = Math.min(asked, people);
+  let note = n < asked ? `Peserta ${critText(drawPrize) ? 'yang memenuhi syarat' : 'tersisa'} hanya ${people} orang, jadi yang diundi ${n} orang.` : '';
   if (drawPrize) {
     const left = remainingOf(drawPrize);
     if (S().batchTyped && n > left) {
@@ -948,12 +962,23 @@ function pickTop(n) {
   }
   return ranked.slice(0, n);
 }
+// a random order of all entries, keeping each person's first one: a person with more rows comes up sooner
+function pickDistinct(n) {
+  const out = [], seen = new Set();
+  for (const p of pickWinners(drawPool.length)) {
+    const k = keyOf(p);
+    if (seen.has(k)) continue;
+    seen.add(k); out.push(p);
+    if (out.length === n) break;
+  }
+  return out;
+}
 function stopDraw() {
   if (phase !== 'spinning') return;
   phase = 'stopping';
   clearTimeout(loopT); clearTimeout(autoT);
   btnDraw.disabled = true; btnDraw.textContent = '...';
-  const winners = drawByTop && !drawRanged ? pickTop(drawN) : pickWinners(drawN);
+  const winners = drawByTop && !drawRanged ? pickTop(drawN) : drawGrand ? pickWinners(drawN) : pickDistinct(drawN);
 
   // deceleration: delays grow geometrically until the total reaches S().slow seconds
   const delays = [];
@@ -1194,6 +1219,13 @@ function renderPreview() {
   });
   const note = (text, color) => { const c = t.insertRow().insertCell(); c.colSpan = 6; c.textContent = text; c.style.color = color; c.style.whiteSpace = 'normal'; };
   if (rows.length > 6) note(`… dan ${rows.length - 6} lainnya`, '#8a90a2');
+  if (!grandMap) {
+    const count = {};
+    rows.forEach(p => { const k = keyOf(p); count[k] = (count[k] || 0) + 1; });
+    const multi = Object.values(count).filter(n => n > 1);
+    note(`${rows.length} entri milik ${Object.keys(count).length} orang.` + (multi.length
+      ? ` ${multi.length} orang muncul lebih dari sekali (paling banyak ${Math.max(...multi)} entri) dan tetap disimpan, jadi peluangnya lebih besar.` : ''), '#fcd34d');
+  }
   // let the operator check how religion and status were read
   CRIT.forEach(c => {
     const count = {};
@@ -1205,7 +1237,7 @@ function renderPreview() {
   });
   if (info && info.merged) note(`${info.merged} baris milik orang yang sama dijumlahkan transaksinya.`, '#fcd34d');
   if (info && info.skipped) note(`${info.skipped} baris dilewati karena jumlah transaksinya kosong atau bukan angka.`, '#fca5a5');
-  $('#btnApply').textContent = `Gunakan data ${grandMap ? 'Grand Prize ' : 'ini '}(${rows.length} peserta)`;
+  $('#btnApply').textContent = grandMap ? `Gunakan data Grand Prize (${rows.length} peserta)` : `Gunakan data ini (${rows.length} entri)`;
   $('#btnApply').disabled = !rows.length;
 }
 $('#mapSheet').onchange = e => loadSheet(e.target.value);
@@ -1225,15 +1257,12 @@ $('#btnApply').onclick = () => {
     return toast(`${list.length} peserta Grand Prize dimuat dari ${fileName}` + (skipped ? ` (${skipped} baris dilewati)` : ''));
   }
   const rows = mappedRows();
-  // drop exact duplicates (same nopeg + nama)
-  const seen = new Set(); const uniq = [];
-  rows.forEach(p => { const k = keyOf(p); if (!seen.has(k)) { seen.add(k); uniq.push(p); } });
-  state.participants = uniq;
+  state.participants = rows;            // duplicates are kept on purpose: more rows = bigger chance
   save(); renderCounts(); renderPrizeEditor();
   $('#mapper').hidden = true;
-  const dup = rows.length - uniq.length;
-  toast(`${uniq.length} peserta dimuat dari ${fileName}` + (dup ? ` (${dup} duplikat dilewati)` : ''));
-  if (phase === 'idle' && !card.classList.contains('win')) resetCard('Siap mengundi', `${uniq.length} peserta`);
+  const people = peopleCount(rows);
+  toast(`${rows.length} entri dimuat dari ${fileName}, milik ${people} orang.`);
+  if (phase === 'idle' && !card.classList.contains('win')) resetCard('Siap mengundi', `${people} peserta`);
 };
 $('#btnTemplate').onclick = () => {
   if (typeof XLSX === 'undefined') return toast('Library Excel tidak ditemukan.');
@@ -1371,7 +1400,7 @@ function renderPrizeEditor() {
       used.textContent = `Terundi ${usedOf(p)} · sisa ${remainingOf(p)}`; box.classList.toggle('used-up', !remainingOf(p));
       const list = usesGrandList(p) ? state.grand : state.participants;
       $('[data-eligible]', box).textContent = critText(p) && list.length
-        ? `Memenuhi syarat: ${(usesGrandList(p) ? grandPool(p) : pool(p)).length} peserta` : '';
+        ? `Memenuhi syarat: ${usesGrandList(p) ? grandPool(p).length : peopleCount(pool(p))} peserta` : '';
     };
     $('[data-critbox]', box).append(critBlocks(p, (key, values) => { p[key] = values; save(); upd(); renderCounts(); }));
     upd();
@@ -1519,7 +1548,7 @@ function bindSeg(id, key, after) {
   $$(`#${id} button`).forEach(b => b.onclick = () => { S()[key] = b.dataset.v; save(); syncSeg(); after && after(); });
 }
 function syncSeg() {
-  [['segStop', 'stopMode'], ['segBg', 'bgType'], ['segFit', 'bgFit'], ['segGrand', 'grandMode']].forEach(([id, key]) =>
+  [['segStop', 'stopMode'], ['segBg', 'bgType'], ['segFit', 'bgFit'], ['segGrand', 'grandMode'], ['segLimit', 'winLimit']].forEach(([id, key]) =>
     $$(`#${id} button`).forEach(b => b.classList.toggle('active', b.dataset.v === S()[key])));
   $('#durField').style.display = S().stopMode === 'auto' ? '' : 'none';
 }
@@ -1527,6 +1556,7 @@ bindSeg('segStop', 'stopMode');
 bindSeg('segBg', 'bgType', () => { if (S().bgType === 'image' && !bgUrl) $('#imgInput').click(); applyBg(); });
 bindSeg('segFit', 'bgFit', applyBg);
 bindSeg('segGrand', 'grandMode', () => renderCounts());
+bindSeg('segLimit', 'winLimit', () => { renderCounts(); renderPrizeEditor(); });
 
 function bindRange(id, key, out, fmt, after) {
   const el = $('#' + id), o = $('#' + out);
@@ -1589,7 +1619,6 @@ function init() {
     textColors.forEach(([id, key, fallback]) => { S()[key] = ''; const el = $('#' + id); el.value = fallback; el.hexSync(); });
     save(); renderText();
   };
-  bindCheck('optRemove', 'removeWinner', renderCounts);
   bindCheck('optSound', 'sound'); bindCheck('optConfetti', 'confetti');
   bindCheck('optGrandExclude', 'grandExcludeWinners', renderCounts); bindCheck('optGrandShow', 'grandShowTrx');
   const gt = $('#optGrandTop'); gt.value = S().grandTop;
@@ -1605,7 +1634,7 @@ function init() {
     .forEach(([id, label]) => attachHex($('#' + id), label));
   syncSeg(); renderText(); renderCounts(); renderWinners(); renderPrizeEditor(); applyBg();
   loadBgImage().then(applyBg);
-  if (state.participants.length) dNopeg.textContent = `${state.participants.length} peserta`;
+  if (state.participants.length) dNopeg.textContent = `${peopleCount(state.participants)} peserta`;
   if (!S().helpSeen) help.showModal();
 }
 init();
