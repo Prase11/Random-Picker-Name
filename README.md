@@ -9,7 +9,7 @@ Aplikasi undian pemenang acara berbasis browser. Cukup buka `index.html` di Chro
 - **Syarat peserta per hadiah**: centang Agama (Buddha, Catholic, Hindu, Islam, Konghucu, Protestan) dan Employee Status (Permanent / Contract) di tiap hadiah. Tidak ada yang dicentang berarti semua peserta berhak. Data dibaca dari kolom Excel Agama dan Employee Status.
 - **Atur kecepatan**: jumlah nama per detik, berhenti otomatis (dengan durasi) atau manual, serta efek melambat sebelum pemenang tampil.
 - **Background**: pilihan gradasi, warna polos, atau gambar sendiri (bisa dihapus), dan pengaturan tingkat gelap.
-- **Tampilan**: judul acara dan sub judul (teks dan warnanya) serta warna aksen bisa diubah. Semua pilihan warna bisa diisi dengan kode HEX. Kotak undian bisa dibuat gradasi gelap atau warna solid, dengan tingkat transparansi yang bisa diatur.
+- **Tampilan**: judul acara dan sub judul (teks dan warnanya) serta warna aksen bisa diubah. Semua pilihan warna bisa diisi dengan kode HEX. Kotak undian bisa dibuat gradasi gelap atau warna solid, dengan transparansi, lebar, dan tinggi yang bisa diatur.
 - **Daftar pemenang**: export ke Excel, dan kemenangan bisa dibatalkan bila pemenang tidak hadir.
 - **Data duplikat tetap disimpan**: Nama dan Nopeg yang muncul berkali-kali di Excel (misalnya per transaksi) memberi peluang lebih besar. Satu orang hanya bisa menang sekali per hadiah, tapi bisa menang lagi di hadiah lain (bisa diubah menjadi sekali untuk semua hadiah).
 - Konfeti dan suara bisa dimatikan.
@@ -23,7 +23,7 @@ Panduan tombol muncul otomatis saat pertama kali dibuka, dan bisa dibuka lagi le
 | `Spasi` / `Enter` | Mulai / berhenti |
 | `F` | Layar penuh |
 | `S` | Pengaturan |
-| `H` | Sembunyikan / tampilkan menu atas (pilihan hadiah, Pemenang, Layar penuh, Pengaturan) |
+| `H` | Sembunyikan / tampilkan menu atas (pilihan hadiah, Pemenang, Layar penuh, Pengaturan) dan info peserta di bawah tombol |
 | `↓` `↑` / `Page Down` `Page Up` | Gulir daftar pemenang bila lebih dari 40 orang |
 | `Esc` | Tutup panel |
 
